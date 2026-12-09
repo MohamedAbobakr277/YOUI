@@ -1,11 +1,13 @@
 from typing import Any
 
+from app.domain.fingerprint import section_label
+
 
 def _build_pages_markdown(pillars: dict[str, Any]) -> str:
     return "\n\n".join(
         "### {name}\n- {sections}".format(
             name=page.get("name", "Page"),
-            sections="\n- ".join(page.get("sections", [])),
+            sections="\n- ".join(map(section_label, page.get("sections", []))),
         )
         for page in pillars.get("desired_pages", [])
     )

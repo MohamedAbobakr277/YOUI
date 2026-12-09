@@ -46,6 +46,10 @@ def persist_spec_node(state: YouIState) -> dict[str, Any]:
     created_at = datetime.now(timezone.utc).isoformat()
 
     full_doc = {
+        **spec,
+        "authenticated": state.get("authenticated", False),
+        "approval_status": "pending",
+        "approved_at": None,
         "spec_id": spec_id,
         "schema_version": spec.get("schema_version", "1.0"),
         "user_id": state.get("user_id", ""),

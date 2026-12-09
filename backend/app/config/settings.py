@@ -28,6 +28,8 @@ class Settings:
     erpnext_base_url: str
     erpnext_api_key: str
     erpnext_api_secret: str
+    build_cooldown_seconds: int
+    jwt_secret: str
     uniqueness_threshold: float
 
 
@@ -53,5 +55,7 @@ def get_settings() -> Settings:
         erpnext_base_url=os.getenv("ERPNEXT_BASE_URL", "").strip(),
         erpnext_api_key=os.getenv("ERPNEXT_API_KEY", "").strip(),
         erpnext_api_secret=os.getenv("ERPNEXT_API_SECRET", "").strip(),
+        build_cooldown_seconds=int(os.getenv("BUILD_COOLDOWN_SECONDS", "86400")),
+        jwt_secret=os.getenv("YOUI_JWT_SECRET", ""),
         uniqueness_threshold=float(os.getenv("UNIQUENESS_THRESHOLD", "50").strip()),
     )
