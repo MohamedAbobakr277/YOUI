@@ -1,10 +1,19 @@
 import json
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 from pydantic import ValidationError
 from app.schemas.spec import DesignSpec
+
+ALLOWED_WEB_FONTS = (
+    "Arial", "Georgia", "Helvetica", "Verdana", "Times New Roman", "Inter", "Roboto",
+    "Open Sans", "Lato", "Montserrat", "Poppins", "Playfair Display", "DM Sans",
+    "DM Serif Display", "Merriweather", "Raleway", "Nunito", "Source Sans 3",
+    "Space Grotesk", "IBM Plex Mono", "Work Sans", "Lora", "PT Serif", "Manrope",
+    "Outfit", "Cairo", "Tajawal", "Noto Sans Arabic",
+)
 
 BLOCKLIST_PATH = Path(__file__).resolve().parents[1] / "config" / "blocklist" / "default_blocklist.json"
 
@@ -30,11 +39,16 @@ def check_schema(spec: dict[str, Any]) -> list[str]:
     try:
         parsed = DesignSpec.model_validate(spec)
     except ValidationError as exc:
-        return [f"Schema validation failed: {exc.errors()[0]['msg']}"]
+        return [f"{'.'.join(map(str, error['loc']))}: {error['msg']}" for error in exc.errors()]
 
-    if len(parsed.pillars.desired_pages) > 3:
-        return ["Spec exceeds the maximum of 3 desired pages."]
-    return []
+    reasons = []
+    for key, value in parsed.pillars.color_palette.tokens.model_dump().items():
+        if not re.fullmatch(r"#[0-9A-Fa-f]{6}", value):
+            reasons.append(f"{key} must be a six-digit hex color.")
+    for font in (parsed.pillars.typography.heading_font, parsed.pillars.typography.body_font):
+        if font not in ALLOWED_WEB_FONTS:
+            reasons.append(f"Unsupported web font: {font}")
+    return reasons
 
 
 def check_blocklist(spec: dict[str, Any], user_override: bool = False) -> list[str]:
@@ -43,7 +57,7 @@ def check_blocklist(spec: dict[str, Any], user_override: bool = False) -> list[s
 
     blocklist = load_blocklist()
     reasons: list[str] = []
-    serialized = json.dumps(spec).lower()
+    serialized = json.dumps(spec, default=str).lower()
 
     for phrase in blocklist["blocked_phrases"]:
         if phrase.lower() in serialized:
@@ -62,8 +76,7 @@ def check_blocklist(spec: dict[str, Any], user_override: bool = False) -> list[s
 
 
 def validate_spec(spec: dict[str, Any], user_override: bool = False) -> ValidationResult:
-    reasons = [
-        *check_schema(spec),
-        *check_blocklist(spec, user_override=user_override),
-    ]
+    reasons = check_schema(spec)
+    if not reasons:
+        reasons = check_blocklist(spec, user_override=user_override)
     return ValidationResult(approved=not reasons, reasons=reasons)

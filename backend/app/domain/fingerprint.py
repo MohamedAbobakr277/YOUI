@@ -7,10 +7,17 @@ def generate_spec_id() -> str:
     return f"youi_{int(time.time() * 1000)}_{secrets.token_hex(2)}"
 
 
+def section_label(section: dict[str, Any] | str) -> str:
+    if isinstance(section, str):
+        return section
+    parts = [section["type"], *section["content"].values()]
+    return " — ".join(part for part in parts if part)
+
+
 def build_fingerprint_text(spec: dict[str, Any]) -> str:
     pillars = spec["pillars"]
     pages_summary = "; ".join(
-        f"{page['name']} ({', '.join(page.get('sections', []))})"
+        f"{page['name']} ({', '.join(map(section_label, page.get('sections', [])))})"
         for page in pillars.get("desired_pages", [])
     )
 

@@ -5,6 +5,7 @@ from langgraph.graph.message import add_messages
 
 class YouIState(TypedDict):
     messages: Annotated[list[AnyMessage], add_messages]
+    authenticated: NotRequired[bool]
     user_id: NotRequired[str]
     conversation_id: NotRequired[str]
     user_override: NotRequired[bool]

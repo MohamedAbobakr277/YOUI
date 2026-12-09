@@ -285,3 +285,29 @@ This project is developed for academic purposes as part of the *Management Infor
 <p align="center">
   <sub>Built with ❤️ by the YOUI team</sub>
 </p>
+
+## Agent 2 builds, edits and downloads
+
+From `backend/` with the project virtual environment active, provision the reviewer once:
+
+```bash
+pip install -r requirements.txt
+python -m playwright install chromium
+python -m app.review.assets
+```
+
+The reviewer uses a sandboxed Chromium process with offline React 18, Babel and Tailwind v3 bundles. Set `YOUI_CHROMIUM_PATH` to select an existing Chromium executable. Linux hosts need Chromium's system dependencies and support for its process sandbox. Run `python -m pytest` from `backend/` to exercise the graphs and routes. The conversation tests start an isolated temporary MongoDB and require `mongod` on PATH.
+
+Configure MongoDB, Gemini and a private `YOUI_JWT_SECRET` shared with your token issuer. Send an HS256 bearer JWT containing a string `sub` and an `exp` timestamp. An authenticated `POST /chat` binds the conversation to the token subject. Existing unauthenticated Agent 1 sessions continue to support discovery and spec export. The backend expects tokens from an issuer and does not provide a login screen.
+
+After Agent 1 returns a complete specification, the client can use the following endpoints with the same bearer token.
+
+| Method | Endpoint | Action |
+| --- | --- | --- |
+| POST | `/conversations/{id}/specs/{spec_id}/approve` | Record explicit approval of the current spec after the user reviews it |
+| POST | `/conversations/{id}/builds` | Generate and review up to three pages |
+| POST | `/conversations/{id}/edits` | Send `{"edit_instruction":"Change the Home heading to Our story"}` |
+| POST | `/conversations/{id}/builds/revert` | Restore the current edit's parent |
+| GET | `/conversations/{id}/download` | Download the current version as a Vite project |
+
+The rolling quota is three full build attempts per user across conversations. Set `BUILD_COOLDOWN_SECONDS` to change the default 86400-second window. A 429 response includes `detail.unlocks_at` in UTC. Edits and automatic repairs consume no additional attempts. Set the Python log level to INFO to record model token usage and operation latency.

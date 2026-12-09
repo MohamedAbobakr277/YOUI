@@ -1,10 +1,22 @@
 import json
+import logging
 import re
+from time import monotonic
 from typing import Any, Iterator
+
+from langchain_core.callbacks import get_usage_metadata_callback
 from langchain_core.messages import AIMessage, HumanMessage
+
 from app.agents.agent1.graph import build_youi_graph
+from app.agents.agent2.build_graph import approved_spec, build_graph
+from app.agents.agent2.edit_graph import edit_graph
+from app.agents.agent2.project import build_archive
+from app.repositories import builds
 from app.repositories import conversations as conv_repo
 from app.schemas.chat import ChatResponse
+from app.schemas.spec import DesignSpec
+
+logger = logging.getLogger(__name__)
 
 PILLAR_KEYWORDS = [
     ("brand", "identity", "vibe", "archetype"),
@@ -76,6 +88,8 @@ def _ndjson(event_type: str, data: Any) -> str:
 class YouIOrchestrator:
     def __init__(self) -> None:
         self._graph = build_youi_graph()
+        self._build_graph = build_graph()
+        self._edit_graph = edit_graph()
 
     def run_chat_turn(
         self,
@@ -84,12 +98,14 @@ class YouIOrchestrator:
         user_id: str | None = None,
         conversation_id: str | None = None,
         user_override: bool = False,
+        authenticated: bool = False,
     ) -> ChatResponse:
         config = {"configurable": {"thread_id": session_id}}
         process_steps: list[str] = []
         payload: dict[str, Any] = {
             "messages": [HumanMessage(content=message)],
             "user_override": user_override,
+            "authenticated": authenticated,
         }
         if user_id:
             payload["user_id"] = user_id
@@ -266,3 +282,51 @@ class YouIOrchestrator:
             yield _ndjson("error", {"code": "CHAT_STREAM_ERROR", "message": str(exc)})
 
         yield _ndjson("done", {})
+
+    def _invoke_agent2(self, graph, state, operation):
+        started = monotonic()
+        with get_usage_metadata_callback() as usage:
+            try:
+                result = graph.invoke(state)
+                return {key: result[key] for key in ("build_id", "version", "files", "review_report")}
+            except Exception:
+                logger.exception("Agent 2 %s failed for conversation %s", operation, state["conversation_id"])
+                raise
+            finally:
+                logger.info("operation=%s conversation=%s latency_ms=%d tokens=%s", operation,
+                            state["conversation_id"], (monotonic() - started) * 1000, usage.usage_metadata)
+
+    def run_build(self, conversation_id: str, user_id: str):
+        conversation = builds.owned_conversation(conversation_id, user_id)
+        record = builds.current_spec(conversation, user_id)
+        spec = approved_spec(record)
+        builds.reserve_attempt(user_id, conversation_id)
+        return self._invoke_agent2(self._build_graph, {
+            "conversation_id": conversation_id, "user_id": user_id, "spec_id": record["spec_id"],
+            "spec": spec.model_dump(mode="json"), "revision": conversation["revision"],
+            "expected_head": conversation.get("build_id"), "parent_version": None, "version": 1,
+        }, "build")
+
+    def run_edit(self, conversation_id: str, user_id: str, edit_instruction: str):
+        conversation = builds.owned_conversation(conversation_id, user_id)
+        parent = builds.get_build(conversation_id, user_id, conversation.get("build_id"))
+        return self._invoke_agent2(self._edit_graph, {
+            "conversation_id": conversation_id, "user_id": user_id, "spec_id": parent["spec_id"],
+            "spec": parent["spec"], "files": parent["files"], "expected_head": parent["build_id"],
+            "parent_version": parent["build_id"], "revision": conversation["revision"],
+            "version": parent["version"] + 1, "edit_instruction": edit_instruction,
+        }, "edit")
+
+    def revert_last_edit(self, conversation_id: str, user_id: str):
+        conversation = builds.owned_conversation(conversation_id, user_id)
+        latest = builds.get_build(conversation_id, user_id, conversation.get("build_id"))
+        if not latest["parent_version"]:
+            raise builds.BuildError(409, "The current build has no edit to revert.")
+        parent = builds.get_build(conversation_id, user_id, latest["parent_version"])
+        builds.move_head(conversation_id, user_id, latest["build_id"], conversation["revision"], parent["build_id"])
+        return {key: parent[key] for key in ("build_id", "version", "files", "review_report")}
+
+    def build_zip_archive(self, conversation_id: str, user_id: str):
+        conversation = builds.owned_conversation(conversation_id, user_id)
+        latest = builds.get_build(conversation_id, user_id, conversation.get("build_id"))
+        return build_archive(DesignSpec.model_validate(latest["spec"]), latest["files"])
