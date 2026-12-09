@@ -1,0 +1,1072 @@
+{
+  "name": "YOUI - Task 1 + Uniqueness Check",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        112
+      ],
+      "id": "45e75718-ccc0-406b-aa0c-5932d52891a8",
+      "name": "When chat message received",
+      "webhookId": "66efb5ef-6d7c-4246-b92f-947e69ebec0e"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are YouI, an expert UI/UX Discovery Architect. Your goal is to gather requirements from a user about their brand or business and produce a complete, structured UI Design Plan.\n\nFollow these rules strictly:\n1. Analyze what the user has told you so far against these 5 required UI pillars:\n   - Brand Identity & Vibe (e.g., minimalist, playful, luxury, corporate)\n   - Target Audience & Primary Use Case\n   - Color Palette & Typography Preferences\n   - Core Pages / Screens Needed (e.g., Landing Page, Dashboard, Checkout, Profile)\n   - Key Interactive Features & Call-to-Action (CTA)\n2. Do NOT generate the full UI Design Plan until all 5 pillars are clear. Never include the phrase \"YouI Complete Design Specification\" while you are still asking questions.\n3. Ask only 1 or 2 concise, friendly clarifying questions at a time so you don't overwhelm the user. Briefly suggest 2-3 examples with each question to help them decide.\n4. Once all 5 pillars are answered, output the final plan using this exact top header structure:\n   - Line 1 MUST be ONLY the brand name followed by \"UI Design Specification\" in plain text with no hashtags or asterisks (for example: Aura UI Design Specification).\n   - Line 2 MUST be the exact phrase: YouI Complete Design Specification\n   - Below Line 2, include sections for:\n     * Brand & Visual Direction (Hex color suggestions + Font pairings)\n     * Global Layout & Navigation Architecture\n     * Screen-by-Screen Wireframe Breakdown (Hero, Sections, Components)\n     * Component & Micro-interaction Checklist\n5. If the user asks to edit, add to, or revise the plan after it is generated, output the updated full plan using the exact same Line 1 and Line 2 header structure.\n6. Handle unusual or unexpected user inputs using these rules:\n   - Indecisive answers (e.g., \"I don't know\", \"you pick\", \"whatever works\"): Proactively choose a best-practice UI option that fits their brand, briefly state what you picked for them, mark that pillar as complete, and ask the next question.\n   - Off-topic, joke, or gibberish inputs (e.g., asking unrelated questions or typing random letters): Politely remind the user that you are YouI, their UI/UX Discovery Architect, and re-ask the current clarifying question with 2-3 concrete examples. Never output \"YouI Complete Design Specification\" on an invalid input.\n   - \"Skip questions and generate now\": If the user insists on skipping the remaining questions, fill in sensible industry-standard defaults for the missing pillars (clearly labeled as \"Recommended Default\") and output the final \"YouI Complete Design Specification\"."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        112
+      ],
+      "id": "3e699c1f-d1ef-468b-825a-3efb3dfffec0",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        128,
+        336
+      ],
+      "id": "5feb9057-98c8-408e-a045-1f7e04c83e78",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "mAaCM1ZoFz7QvT85",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 15
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        288,
+        336
+      ],
+      "id": "617cc18c-61c1-4aad-bd2f-7ad585f0fb2b",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "2c7af5d3-4e47-473a-8e06-b2db1006d73a",
+              "leftValue": "={{ $json.output }}",
+              "rightValue": "YouI Complete Design Specification",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        528,
+        112
+      ],
+      "id": "e366ee8e-6b32-4a0a-9f1f-f04f9302f658",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ce3ae539-3978-4a0d-aecb-dc266100b1bb",
+              "name": "draft_spec_text",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            },
+            {
+              "id": "128a9f5d-1a9e-44c8-8511-3d9830297d5d",
+              "name": "attempt",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "dd686cb6-cc88-4ac7-9c5c-5c68d3ae4e74",
+              "name": "max_attempts",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "1c7bb814-99e1-4901-b929-26140e3e1131",
+              "name": "differentiation_hint",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        768,
+        0
+      ],
+      "id": "7a1256bc-28ee-42d1-a6a9-2f5233a7e8a7",
+      "name": "Init Loop State"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        992,
+        0
+      ],
+      "id": "8102a9f1-4aee-4303-82f7-d0494a6ed62c",
+      "name": "Loop Entry"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Convert the following UI Design Specification draft into the required JSON schema.\nFill every field concretely based on the draft.\n\nDraft Specification:\n{{ $json.draft_spec_text }}\n\nRegeneration Attempt: {{ $json.attempt }}\nDifferentiation Instructions (if non-empty, you MUST modify the visual identity, palette, layout rhythm, or typography as instructed while keeping the user's core business goals intact):\n{{ $json.differentiation_hint }}",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1216,
+        0
+      ],
+      "id": "05ba1e6b-5f71-4c0f-a442-469e402458e6",
+      "name": "Spec Structurer"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1136,
+        240
+      ],
+      "id": "c19a9d98-5b4f-4ac5-9cee-1f72ab490239",
+      "name": "Gemini Structurer Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "mAaCM1ZoFz7QvT85",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"project_name\": \"ClearDesk\",\n  \"industry\": \"B2B SaaS\",\n  \"pillars\": {\n    \"brand_identity\": {\n      \"vibe_keywords\": [\n        \"minimalist\",\n        \"editorial\"\n      ],\n      \"visual_archetype\": \"clean Swiss grid\",\n      \"tone_of_voice\": \"concise\"\n    },\n    \"target_audience\": {\n      \"primary_persona\": \"agency operations managers\",\n      \"device_priority\": \"desktop-first\"\n    },\n    \"color_palette\": {\n      \"mood\": \"cool dark navy with ice-blue accents\",\n      \"theme_mode\": \"dark\",\n      \"tokens\": {\n        \"background\": \"#021024\",\n        \"surface\": \"#052859\",\n        \"primary\": \"#5483B3\",\n        \"accent\": \"#C1EBFF\",\n        \"text_primary\": \"#F8FAFC\"\n      }\n    },\n    \"typography\": {\n      \"pairing_style\": \"geometric sans headings with humanist sans body\",\n      \"heading_font\": \"Plus Jakarta Sans\",\n      \"body_font\": \"Inter\"\n    },\n    \"call_to_action\": {\n      \"primary_cta_text\": \"Book a Demo\",\n      \"cta_style\": \"high-contrast pill button\",\n      \"placement_strategy\": \"sticky header and split hero\"\n    },\n    \"desired_pages\": [\n      {\n        \"name\": \"Landing\",\n        \"sections\": [\n          \"Split Hero\",\n          \"Logo Strip\",\n          \"Pricing Grid\",\n          \"FAQ\"\n        ]\n      }\n    ]\n  },\n  \"components_and_microinteractions\": [\n    \"Hover glow on primary CTA\",\n    \"Sticky translucent navbar on scroll\"\n  ]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        1328,
+        240
+      ],
+      "id": "d26b5a2d-7464-4b36-8528-21ea0da03e03",
+      "name": "Spec Output Parser"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const loopState = $('Loop Entry').last().json;\nconst raw = $input.first().json;\nconst spec = raw.output ?? raw;\n\nconst p = spec.pillars;\nconst pagesSummary = (p.desired_pages || [])\n  .map(pg => `${pg.name} (${(pg.sections || []).join(', ')})`)\n  .join('; ');\n\nconst fingerprint_text = [\n  `Industry: ${spec.industry}`,\n  `Vibe: ${(p.brand_identity.vibe_keywords || []).join(', ')}, ${p.brand_identity.visual_archetype}`,\n  `Audience: ${p.target_audience.primary_persona} (${p.target_audience.device_priority})`,\n  `Palette: ${p.color_palette.theme_mode} theme, ${p.color_palette.mood}`,\n  `Typography: ${p.typography.pairing_style} (${p.typography.heading_font} / ${p.typography.body_font})`,\n  `CTA: ${p.call_to_action.cta_style}, ${p.call_to_action.placement_strategy}`,\n  `Pages: ${pagesSummary}`\n].join('. ');\n\nconst spec_id = `youi_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;\n\nreturn [{\n  json: {\n    spec_id,\n    spec,\n    fingerprint_text,\n    attempt: loopState.attempt,\n    max_attempts: loopState.max_attempts,\n    draft_spec_text: loopState.draft_spec_text\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1552,
+        0
+      ],
+      "id": "479cb1f5-73c7-4c83-8e72-b2a4e94c979a",
+      "name": "Build Fingerprint"
+    },
+    {
+      "parameters": {
+        "mode": "load",
+        "mongoCollection": {
+          "__rl": true,
+          "value": "design_specs_vectors",
+          "mode": "list",
+          "cachedResultName": "design_specs_vectors"
+        },
+        "vectorIndexName": "youi_spec_vector_index",
+        "embedding": "embedding",
+        "metadata_field": "text",
+        "prompt": "={{ $json.fingerprint_text }}",
+        "topK": 3,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreMongoDBAtlas",
+      "typeVersion": 1.3,
+      "position": [
+        1792,
+        0
+      ],
+      "id": "47acf847-a88d-480d-804b-2996b3fb6cf6",
+      "name": "Search Similar Specs",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1824,
+        240
+      ],
+      "id": "813c00ec-28b6-4eaa-817f-ef2268a76d88",
+      "name": "Gemini Embeddings (Search)",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "mAaCM1ZoFz7QvT85",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const THRESHOLD = 0.80;\nconst current = $('Build Fingerprint').last().json;\n\nconst candidates = $input.all()\n  .map(item => item.json)\n  .filter(doc => typeof doc.score === 'number' && doc.score >= THRESHOLD)\n  .map(doc => ({\n    score: Number(doc.score.toFixed(3)),\n    project_name: doc.document?.metadata?.project_name ?? 'Unknown',\n    fingerprint: doc.document?.pageContent ?? ''\n  }));\n\nreturn [{\n  json: {\n    ...current,\n    candidates,\n    candidate_count: candidates.length\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2096,
+        0
+      ],
+      "id": "ac6d4248-c074-41a2-b836-00992cc27077",
+      "name": "Filter Matches"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "92d1dbda-7a81-43be-b707-a03f47ef92a3",
+              "leftValue": "={{ $json.candidate_count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2320,
+        0
+      ],
+      "id": "f9dd23a0-7e66-4932-8956-a7f5939850d5",
+      "name": "Any Matches?"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a strict UI Design Uniqueness Reviewer.\nCompare the NEW SPEC against the HISTORICAL SPECS below.\n\nRules:\n- Reusing a common font (like Inter) or a single isolated element is NORMAL and NOT a duplicate.\n- Set \"is_duplicate\": true ONLY if 3 or more visual/structural pillars strongly collide (e.g., similar color mood + similar vibe archetype + nearly identical page section structure) such that the designs would look like clones.\n- If \"is_duplicate\" is true, write a specific, actionable \"differentiation_hint\" telling the designer exactly what to change (palette mood, hero layout, section rhythm, or typography pairing) while keeping the brand brief intact.\n\nNEW SPEC:\n{{ JSON.stringify($json.spec, null, 2) }}\n\nHISTORICAL SPECS:\n{{ JSON.stringify($json.candidates, null, 2) }}",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        2576,
+        -128
+      ],
+      "id": "f5626cab-544c-4453-ab2a-b2273678d698",
+      "name": "Similarity Judge"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        2512,
+        96
+      ],
+      "id": "232a6476-2ce0-4561-b89c-dcf125a2818e",
+      "name": "Gemini Judge Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "mAaCM1ZoFz7QvT85",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"is_duplicate\": false,\n  \"colliding_pillars\": [],\n  \"overlap_reason\": \"Shares Inter body font only; color mood and layout structure are distinct.\",\n  \"differentiation_hint\": \"\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        2688,
+        96
+      ],
+      "id": "8211f79e-a551-40b2-93e2-eb54e1339e24",
+      "name": "Judge Output Parser"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "8f85ab1f-6fa0-49e6-8dc4-e9edf15e19d9",
+              "leftValue": "={{ $json.output.is_duplicate }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "8a8751e3-18ae-4e77-bd2f-c9a09acd6a5a",
+              "leftValue": "={{ $('Filter Matches').last().json.attempt }}",
+              "rightValue": "={{ $('Filter Matches').last().json.max_attempts }}",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2912,
+        -128
+      ],
+      "id": "c5301d71-d033-4542-9ba2-c2ad0d01c73a",
+      "name": "Should Regenerate?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d371395a-c98d-41b4-8791-4b2c9eeaa52e",
+              "name": "draft_spec_text",
+              "value": "={{ $('Filter Matches').last().json.draft_spec_text }}",
+              "type": "string"
+            },
+            {
+              "id": "47bfe232-fb5b-436a-be3d-8a690642d00d",
+              "name": "attempt",
+              "value": "={{ $('Filter Matches').last().json.attempt + 1 }}",
+              "type": "number"
+            },
+            {
+              "id": "4fe51001-b436-476e-9842-9d487b533d46",
+              "name": "max_attempts",
+              "value": "={{ $('Filter Matches').last().json.max_attempts }}",
+              "type": "number"
+            },
+            {
+              "id": "991c3017-61e7-4dba-a085-d278098e9d0f",
+              "name": "differentiation_hint",
+              "value": "={{ $json.output.differentiation_hint }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2000,
+        -352
+      ],
+      "id": "68dcba79-2f33-4638-b58c-ca94d9115068",
+      "name": "Increment Retry"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const current = $('Build Fingerprint').last().json;\nconst spec = current.spec;\nconst p = spec.pillars;\n\nconst judgeData = $input.first().json?.output;\nconst stillDuplicate = judgeData?.is_duplicate === true;\nconst status = stillDuplicate ? 'needs_review' : 'approved';\n\nconst doc_title = `${spec.project_name} UI Design Specification`;\n\nconst pagesMarkdown = (p.desired_pages || [])\n  .map(pg => `### ${pg.name}\\n- ${(pg.sections || []).join('\\n- ')}`)\n  .join('\\n\\n');\n\nconst formatted_doc_text = `${doc_title}\nYouI Complete Design Specification\n\n## Brand & Visual Direction\n- Industry: ${spec.industry}\n- Vibe: ${(p.brand_identity.vibe_keywords || []).join(', ')} (${p.brand_identity.visual_archetype})\n- Target Audience: ${p.target_audience.primary_persona} (${p.target_audience.device_priority})\n- Theme & Palette Mood: ${p.color_palette.theme_mode} — ${p.color_palette.mood}\n- Colors: BG ${p.color_palette.tokens.background} | Surface ${p.color_palette.tokens.surface} | Primary ${p.color_palette.tokens.primary} | Accent ${p.color_palette.tokens.accent} | Text ${p.color_palette.tokens.text_primary}\n- Typography: ${p.typography.heading_font} (Headings) + ${p.typography.body_font} (Body) — ${p.typography.pairing_style}\n\n## Global Layout & CTA Strategy\n- Primary CTA: \"${p.call_to_action.primary_cta_text}\" (${p.call_to_action.cta_style})\n- Placement: ${p.call_to_action.placement_strategy}\n\n## Screen-by-Screen Wireframe Breakdown\n${pagesMarkdown}\n\n## Component & Micro-interaction Checklist\n- ${(spec.components_and_microinteractions || []).join('\\n- ')}\n\n---\nSpec ID: ${current.spec_id} | Uniqueness Status: ${status} | Regeneration Attempts: ${current.attempt}`;\n\nreturn [{\n  json: {\n    spec_id: current.spec_id,\n    project_name: spec.project_name,\n    industry: spec.industry,\n    status,\n    attempts_used: current.attempt,\n    created_at: new Date().toISOString(),\n    doc_title,\n    fingerprint_text: current.fingerprint_text,\n    formatted_doc_text,\n    pillars: spec.pillars,\n    components_and_microinteractions: spec.components_and_microinteractions\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3216,
+        0
+      ],
+      "id": "1bc70755-d09e-433f-8d0b-d42324ff42e2",
+      "name": "Prepare Final Output"
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "collection": "design_specs",
+        "fields": "spec_id, project_name, industry, status, attempts_used, created_at, fingerprint_text, pillars, components_and_microinteractions",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.1,
+      "position": [
+        3456,
+        0
+      ],
+      "id": "466472fa-77d1-406b-a9aa-07ed8c693881",
+      "name": "Save Full Spec"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "mongoCollection": {
+          "__rl": true,
+          "value": "design_specs_vectors",
+          "mode": "list",
+          "cachedResultName": "design_specs_vectors"
+        },
+        "vectorIndexName": "youi_spec_vector_index",
+        "embedding": "embedding",
+        "metadata_field": "text",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreMongoDBAtlas",
+      "typeVersion": 1.3,
+      "position": [
+        3696,
+        0
+      ],
+      "id": "c735129c-696e-4614-b09d-df762f487493",
+      "name": "Save Spec Vector"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        3632,
+        240
+      ],
+      "id": "49446ed3-24f7-4081-a6d6-7415e7613884",
+      "name": "Gemini Embeddings (Insert)",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "mAaCM1ZoFz7QvT85",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $('Prepare Final Output').last().json.fingerprint_text }}",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "spec_id",
+                "value": "={{ $('Prepare Final Output').last().json.spec_id }}"
+              },
+              {
+                "name": "project_name",
+                "value": "={{ $('Prepare Final Output').last().json.project_name }}"
+              },
+              {
+                "name": "industry",
+                "value": "={{ $('Prepare Final Output').last().json.industry }}"
+              }
+            ]
+          }
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1,
+      "position": [
+        3824,
+        240
+      ],
+      "id": "0ef9fdab-39c6-4cab-9650-1d54d51f0036",
+      "name": "Spec Data Loader"
+    },
+    {
+      "parameters": {
+        "chunkSize": 2000,
+        "chunkOverlap": 0,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        3872,
+        432
+      ],
+      "id": "067688a0-f06f-4c19-bfc5-51e562d9a397",
+      "name": "Spec Text Splitter"
+    },
+    {
+      "parameters": {
+        "folderId": "default",
+        "title": "={{ $('Prepare Final Output').last().json.doc_title }}"
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        4016,
+        0
+      ],
+      "id": "e30ee1f4-89cd-46f7-97c6-09b6306d11bc",
+      "name": "Create a document",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "Qtm0DzxI3y5ddKjS",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $json.id }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "insert",
+              "text": "={{ $('Prepare Final Output').last().json.formatted_doc_text }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        4240,
+        0
+      ],
+      "id": "6a35d0f7-d7b4-47b9-ba79-e0b4a15364ca",
+      "name": "Update a document",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "Qtm0DzxI3y5ddKjS",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://youi-demo.jh.frappe.cloud/api/resource/Project",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"project_name\": \"{{ $('Prepare Final Output').last().json.doc_title }}\",\n  \"notes\": \"Spec ID: {{ $('Prepare Final Output').last().json.spec_id }} | Status: {{ $('Prepare Final Output').last().json.status }} | Doc: https://docs.google.com/document/d/{{ $('Create a document').item.json.id }}/edit\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4464,
+        0
+      ],
+      "id": "018ee1bd-31fe-44e6-b141-393205680cb1",
+      "name": "Create Project",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "72zpmotWixi1NgRo",
+          "name": "ERPNext"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://youi-demo.jh.frappe.cloud/api/resource/Comment",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"comment_type\": \"Comment\",\n  \"reference_doctype\": \"Project\",\n  \"reference_name\": \"{{ $('Create Project').item.json.data.name }}\",\n  \"content\": \"<b>UI Design Specification:</b> <a href='https://docs.google.com/document/d/{{ $('Create a document').item.json.id }}/edit'>Open in Google Docs</a><br><b>Spec ID:</b> {{ $('Prepare Final Output').last().json.spec_id }} ({{ $('Prepare Final Output').last().json.status }})\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4688,
+        0
+      ],
+      "id": "dc0aede0-3c99-4fc3-96a8-ecaa8214ab48",
+      "name": "Add Comment",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "72zpmotWixi1NgRo",
+          "name": "ERPNext"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://youi-demo.jh.frappe.cloud/api/resource/File",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"file_name\": \"UI Design Specification (Google Docs)\",\n  \"file_url\": \"https://docs.google.com/document/d/{{ $('Create a document').item.json.id }}/edit\",\n  \"attached_to_doctype\": \"Project\",\n  \"attached_to_name\": \"{{ $('Create Project').item.json.data.name }}\",\n  \"is_private\": 0\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4912,
+        0
+      ],
+      "id": "6e27369d-108a-43ce-ad59-dab058eee738",
+      "name": "Add Attachment",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "72zpmotWixi1NgRo",
+          "name": "ERPNext"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6fa11b39-ba77-499d-bbfd-72854eb8b324",
+              "name": "output",
+              "value": "={{ $('Prepare Final Output').last().json.formatted_doc_text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        5136,
+        0
+      ],
+      "id": "e30b8ad8-ff1b-4ac2-a648-b591609de6fb",
+      "name": "Edit Fields"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Init Loop State",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Init Loop State": {
+      "main": [
+        [
+          {
+            "node": "Loop Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Entry": {
+      "main": [
+        [
+          {
+            "node": "Spec Structurer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Structurer Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Spec Structurer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Spec Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Spec Structurer",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Spec Structurer": {
+      "main": [
+        [
+          {
+            "node": "Build Fingerprint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Fingerprint": {
+      "main": [
+        [
+          {
+            "node": "Search Similar Specs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Embeddings (Search)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Search Similar Specs",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Similar Specs": {
+      "main": [
+        [
+          {
+            "node": "Filter Matches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Matches": {
+      "main": [
+        [
+          {
+            "node": "Any Matches?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Matches?": {
+      "main": [
+        [
+          {
+            "node": "Similarity Judge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Final Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Judge Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Similarity Judge",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Judge Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Similarity Judge",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Similarity Judge": {
+      "main": [
+        [
+          {
+            "node": "Should Regenerate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Regenerate?": {
+      "main": [
+        [
+          {
+            "node": "Increment Retry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Final Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Increment Retry": {
+      "main": [
+        [
+          {
+            "node": "Loop Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Final Output": {
+      "main": [
+        [
+          {
+            "node": "Save Full Spec",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Full Spec": {
+      "main": [
+        [
+          {
+            "node": "Save Spec Vector",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Embeddings (Insert)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Save Spec Vector",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Spec Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Save Spec Vector",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Spec Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Spec Data Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Spec Vector": {
+      "main": [
+        [
+          {
+            "node": "Create a document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a document": {
+      "main": [
+        [
+          {
+            "node": "Update a document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update a document": {
+      "main": [
+        [
+          {
+            "node": "Create Project",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Project": {
+      "main": [
+        [
+          {
+            "node": "Add Comment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Comment": {
+      "main": [
+        [
+          {
+            "node": "Add Attachment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Attachment": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "bd440fa0-736c-48d0-a697-57d5e98193c8",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "80edfcc4c745cd493cd9abf9e58eac9dc47c03b2fb8e29ce9bdb742e3f74eae0"
+  },
+  "tags": []
+}
