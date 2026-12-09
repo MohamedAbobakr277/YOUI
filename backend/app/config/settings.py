@@ -14,6 +14,7 @@ class Settings:
     gemini_chat_model: str
     gemini_structurer_model: str
     gemini_judge_model: str
+    gemini_fallback_model: str
     gemini_embedding_model: str
     gemini_timeout_seconds: float
     gemini_max_retries: int
@@ -39,6 +40,7 @@ def get_settings() -> Settings:
         gemini_chat_model=os.getenv("GEMINI_CHAT_MODEL", "gemini-3.5-flash-lite").strip(),
         gemini_structurer_model=os.getenv("GEMINI_STRUCTURER_MODEL", "gemini-3.5-flash-lite").strip(),
         gemini_judge_model=os.getenv("GEMINI_JUDGE_MODEL", "gemini-3.5-flash-lite").strip(),
+        gemini_fallback_model=os.getenv("GEMINI_FALLBACK_MODEL", "gemini-2.5-flash").strip(),
         gemini_embedding_model=os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001").strip(),
         gemini_timeout_seconds=float(os.getenv("GEMINI_TIMEOUT_SECONDS", "30").strip()),
         gemini_max_retries=int(os.getenv("GEMINI_MAX_RETRIES", "1").strip()),

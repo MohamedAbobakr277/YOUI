@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_mongodb import MongoDBAtlasVectorSearch
@@ -17,6 +18,7 @@ class MongoDBResources:
     vector_store: MongoDBAtlasVectorSearch
 
 
+@lru_cache(maxsize=1)
 def get_mongo_client() -> MongoClient[dict[str, Any]]:
     settings = get_settings()
     if not settings.mongodb_uri:
