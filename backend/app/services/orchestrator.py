@@ -1,7 +1,18 @@
-from typing import Any
-from langchain_core.messages import HumanMessage
+import json
+import re
+from typing import Any, Iterator
+from langchain_core.messages import AIMessage, HumanMessage
 from app.agents.agent1.graph import build_youi_graph
+from app.repositories import conversations as conv_repo
 from app.schemas.chat import ChatResponse
+
+PILLAR_KEYWORDS = [
+    ("brand", "identity", "vibe", "archetype"),
+    ("audience", "persona", "use case", "users"),
+    ("color", "palette", "font", "typography"),
+    ("page", "screen", "wireframe", "layout"),
+    ("cta", "call-to-action", "call to action", "feature", "interactive"),
+]
 
 
 def _describe_step(node_name: str, update: dict[str, Any]) -> str | None:
@@ -30,6 +41,36 @@ def _describe_step(node_name: str, update: dict[str, Any]) -> str | None:
     if node_name == "erpnext_sync" and update.get("erpnext_project_name"):
         return f"Synced to ERPNext ({update['erpnext_project_name']})"
     return None
+
+
+def _extract_suggestions(reply_text: str) -> list[str]:
+    match = re.search(r"(?:for example|e\.g\.,?|examples?:)\s*([^\n)]+)", reply_text, re.IGNORECASE)
+    if not match:
+        return []
+    raw = match.group(1).strip().rstrip(".)")
+    parts = [p.strip(" \"'•-") for p in re.split(r",|\bor\b", raw) if p.strip()]
+    cleaned = [p for p in parts if 2 <= len(p) <= 48]
+    return cleaned[:4]
+
+
+def _infer_pillars_progress(
+    prior: list[bool],
+    user_message: str,
+    reply_text: str,
+    is_complete: bool,
+) -> list[bool]:
+    if is_complete:
+        return [True, True, True, True, True]
+    combined = f"{user_message} {reply_text}".lower()
+    progress = list(prior) if len(prior) == 5 else [False, False, False, False, False]
+    for idx, keywords in enumerate(PILLAR_KEYWORDS):
+        if any(kw in combined for kw in keywords):
+            progress[idx] = True
+    return progress
+
+
+def _ndjson(event_type: str, data: Any) -> str:
+    return json.dumps({"type": event_type, "data": data}, ensure_ascii=False) + "\n"
 
 
 class YouIOrchestrator:
@@ -90,3 +131,138 @@ class YouIOrchestrator:
             google_doc_url=google_doc_url,
             erpnext_project_name=result.get("erpnext_project_name") if is_spec_complete else None,
         )
+
+    def stream_chat_turn(
+        self,
+        conversation_id: str,
+        user_id: str,
+        message: str,
+        user_override: bool = False,
+    ) -> Iterator[str]:
+        conv = conv_repo.get_conversation(conversation_id, user_id)
+        if not conv:
+            yield _ndjson("error", {"code": "CONVERSATION_NOT_FOUND", "message": "Conversation not found."})
+            yield _ndjson("done", {})
+            return
+
+        config = {"configurable": {"thread_id": conversation_id}}
+        existing_state = self._graph.get_state(config).values or {}
+        history_messages = []
+        if not existing_state.get("messages"):
+            for m in conv_repo.list_messages(conversation_id, user_id):
+                if m.get("role") == "user":
+                    history_messages.append(HumanMessage(content=m.get("content", "")))
+                elif m.get("role") == "assistant":
+                    history_messages.append(AIMessage(content=m.get("content", "")))
+
+        conv_repo.append_message(conversation_id, user_id, role="user", content=message)
+        if conv.get("title") == "New Design Chat":
+            short_title = message.strip().splitlines()[0][:42]
+            if short_title:
+                conv_repo.update_conversation(conversation_id, user_id, {"title": short_title})
+
+        yield _ndjson("status", {"phase": "asking", "label": "Thinking through your brand..."})
+
+        payload: dict[str, Any] = {
+            "messages": [*history_messages, HumanMessage(content=message)],
+            "user_id": user_id,
+            "conversation_id": conversation_id,
+            "user_override": user_override,
+        }
+
+        try:
+            is_complete = False
+            for event in self._graph.stream(payload, config=config, stream_mode="updates"):
+                for node_name, update in event.items():
+                    if not isinstance(update, dict):
+                        continue
+                    if node_name == "discovery_agent":
+                        is_complete = bool(update.get("is_spec_complete", False))
+                        if is_complete:
+                            yield _ndjson(
+                                "status",
+                                {"phase": "preparing_spec", "label": "Preparing your UI Design Specification..."},
+                            )
+                    else:
+                        step_label = _describe_step(node_name, update)
+                        if step_label:
+                            yield _ndjson("status", {"phase": "preparing_spec", "label": step_label})
+
+            result = self._graph.get_state(config).values
+            is_spec_complete = bool(result.get("is_spec_complete", False))
+            final_output = result.get("final_output") if is_spec_complete else None
+            reply = final_output or result.get("agent_output", "")
+
+            words = reply.split(" ")
+            chunk_size = 6
+            for i in range(0, len(words), chunk_size):
+                piece = " ".join(words[i : i + chunk_size])
+                if i + chunk_size < len(words):
+                    piece += " "
+                yield _ndjson("token", {"text": piece})
+
+            suggestions = [] if is_spec_complete else _extract_suggestions(reply)
+            if suggestions:
+                yield _ndjson("suggestions", {"items": suggestions})
+
+            pillars_progress = _infer_pillars_progress(
+                prior=conv.get("pillars_progress", []),
+                user_message=message,
+                reply_text=reply,
+                is_complete=is_spec_complete,
+            )
+            yield _ndjson("pillars", {"progress": pillars_progress})
+
+            conv_repo.append_message(
+                conversation_id,
+                user_id,
+                role="assistant",
+                content=reply,
+                suggestions=suggestions,
+            )
+
+            updates: dict[str, Any] = {
+                "phase": "ready" if is_spec_complete else "asking",
+                "pillars_progress": pillars_progress,
+                "pillars_completed": sum(1 for done in pillars_progress if done),
+                "is_spec_complete": is_spec_complete,
+            }
+
+            if is_spec_complete:
+                google_doc_id = result.get("google_doc_id") or None
+                google_doc_url = (
+                    f"https://docs.google.com/document/d/{google_doc_id}/edit"
+                    if google_doc_id
+                    else None
+                )
+                updates.update(
+                    {
+                        "spec_id": result.get("spec_id"),
+                        "spec": result.get("spec"),
+                        "formatted_doc_text": final_output,
+                        "spec_status": result.get("status"),
+                        "google_doc_id": google_doc_id,
+                        "google_doc_url": google_doc_url,
+                        "erpnext_project_name": result.get("erpnext_project_name") or None,
+                    }
+                )
+                yield _ndjson(
+                    "spec_ready",
+                    {
+                        "spec_id": result.get("spec_id"),
+                        "status": result.get("status"),
+                        "spec": result.get("spec"),
+                        "formatted_doc_text": final_output,
+                        "google_doc_id": google_doc_id,
+                        "google_doc_url": google_doc_url,
+                        "erpnext_project_name": result.get("erpnext_project_name") or None,
+                    },
+                )
+
+            conv_repo.update_conversation(conversation_id, user_id, updates)
+            yield _ndjson("status", {"phase": "ready" if is_spec_complete else "asking", "label": "Ready"})
+
+        except Exception as exc:
+            yield _ndjson("error", {"code": "CHAT_STREAM_ERROR", "message": str(exc)})
+
+        yield _ndjson("done", {})

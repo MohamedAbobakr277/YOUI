@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { sampleGeneratedUIs } from "./data/sampleGeneratedUIs.js";
+import { ChatPage } from "./pages/ChatPage.jsx";
 
 const questions = [
   {
@@ -670,7 +671,7 @@ function Footer({ onAuth }) {
   );
 }
 
-function AuthDialog({ mode, onClose }) {
+function AuthDialog({ mode, onClose, onAuthSuccess }) {
   const [submitted, setSubmitted] = useState(false);
   useEffect(() => setSubmitted(false), [mode]);
   useEffect(() => {
@@ -704,7 +705,19 @@ function AuthDialog({ mode, onClose }) {
             <p className="eyebrow">{isRegister ? "A GOOD PLACE TO BEGIN" : "WELCOME BACK"}</p>
             <h2 id="dialog-title">{isRegister ? "Start with a little about you." : "Good to see you again."}</h2>
             <p className="dialog-copy">{isRegister ? "Create your account and make room for a different kind of website." : "Sign in to pick up where your brand conversation left off."}</p>
-            <form onSubmit={(event) => { event.preventDefault(); setSubmitted(true); }}>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                const formData = new FormData(event.currentTarget);
+                const email = String(formData.get("email") || "").trim();
+                const rawName = String(formData.get("name") || "").trim();
+                const fallbackName = email.split("@")[0] || "YouI User";
+                const displayName = rawName || fallbackName.charAt(0).toUpperCase() + fallbackName.slice(1);
+                const userObj = { name: displayName, email };
+                localStorage.setItem("youi_user", JSON.stringify(userObj));
+                onAuthSuccess(userObj);
+              }}
+            >
               {isRegister && <label>Your name<input name="name" autoComplete="name" placeholder="How should we call you?" required /></label>}
               <label>Email address<input name="email" type="email" autoComplete="email" placeholder="you@yourbrand.com" required /></label>
               <label>Password<input name="password" type="password" autoComplete={isRegister ? "new-password" : "current-password"} minLength="8" placeholder="At least 8 characters" required /></label>
@@ -717,8 +730,11 @@ function AuthDialog({ mode, onClose }) {
             <span><Check size={20} /></span>
             <p className="eyebrow">PREVIEW ONLY</p>
             <h2 id="dialog-title">You're in the right place.</h2>
-            <p>Account access will be available when YouI's registration and sign-in services are connected. This demo hasn't sent or stored your details.</p>
-            <button className="button button--ink" onClick={onClose}>Back to the page <ArrowRight size={15} /></button>
+            <p>Account access will be available when YouI's registration and sign-in services are connected. You can jump straight into the discovery studio in the meantime.</p>
+            <div className="hero-actions">
+              <a className="button button--lime" href="#/chat" onClick={onClose}>Open Chat Studio <ArrowRight size={15} /></a>
+              <button className="button button--ink" onClick={onClose}>Back to the page</button>
+            </div>
           </div>
         )}
       </motion.div>
@@ -729,6 +745,31 @@ function AuthDialog({ mode, onClose }) {
 export default function App() {
   const [authMode, setAuthMode] = useState(null);
   const [progress, setProgress] = useState(0);
+  const [user, setUser] = useState(() => {
+    try {
+      const raw = localStorage.getItem("youi_user");
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [route, setRoute] = useState(() =>
+    window.location.hash === "#/chat" || window.location.pathname === "/chat" ? "chat" : "home"
+  );
+
+  useEffect(() => {
+    const syncRoute = () => {
+      setRoute(
+        window.location.hash === "#/chat" || window.location.pathname === "/chat" ? "chat" : "home"
+      );
+    };
+    window.addEventListener("hashchange", syncRoute);
+    window.addEventListener("popstate", syncRoute);
+    return () => {
+      window.removeEventListener("hashchange", syncRoute);
+      window.removeEventListener("popstate", syncRoute);
+    };
+  }, []);
 
   useEffect(() => {
     const updateProgress = () => {
@@ -739,6 +780,21 @@ export default function App() {
     updateProgress();
     return () => window.removeEventListener("scroll", updateProgress);
   }, []);
+
+  if (route === "chat") {
+    return (
+      <>
+        <CustomCursor />
+        <ChatPage
+          user={user}
+          onBack={() => {
+            window.location.hash = "";
+            setRoute("home");
+          }}
+        />
+      </>
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -755,7 +811,20 @@ export default function App() {
         <FinalCta onAuth={setAuthMode} />
       </main>
       <Footer onAuth={setAuthMode} />
-      <AnimatePresence>{authMode && <AuthDialog mode={authMode} onClose={() => setAuthMode(null)} />}</AnimatePresence>
+      <AnimatePresence>
+        {authMode && (
+          <AuthDialog
+            mode={authMode}
+            onClose={() => setAuthMode(null)}
+            onAuthSuccess={(loggedInUser) => {
+              setUser(loggedInUser);
+              setAuthMode(null);
+              window.location.hash = "#/chat";
+              setRoute("chat");
+            }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
