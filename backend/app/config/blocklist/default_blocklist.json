@@ -1,0 +1,19 @@
+{
+  "version": "1.0",
+  "blocked_phrases": [
+    "lorem ipsum",
+    "placeholder text",
+    "coming soon",
+    "todo"
+  ],
+  "blocked_colors": [
+    "#00ff00",
+    "#ff00ff"
+  ],
+  "blocked_industries": [
+    "illegal",
+    "malware",
+    "phishing",
+    "impersonation"
+  ]
+}
