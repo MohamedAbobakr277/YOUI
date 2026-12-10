@@ -30,7 +30,7 @@ def token(user):
 
 @pytest.fixture
 def api(db, spec, monkeypatch):
-    monkeypatch.setenv("YOUI_JWT_SECRET", SECRET)
+    monkeypatch.setenv("JWT_SECRET_KEY", SECRET)
     monkeypatch.setenv("BUILD_COOLDOWN_SECONDS", "30")
     get_settings.cache_clear()
     builds.claim_conversation("c", "a")
@@ -144,6 +144,24 @@ def test_quota_and_concurrent_reservations(api, db, model, fast_review):
         assert sorted(pool.map(reserve, range(8))) == [200] * 3 + [429] * 5
 
 
+def test_new_cookie_account_has_own_build_quota(api, db, model, fast_review):
+    approve(api)
+    for _ in range(3):
+        builds.reserve_attempt("a", "c")
+    assert api.post(ROOT + "/builds").status_code == 429
+
+    builds.claim_conversation("other", "b")
+    spec = get_specs_collection(db).find_one({"spec_id": "s"}, {"_id": 0})
+    get_specs_collection(db).insert_one({**spec, "spec_id": "other-spec",
+                                        "conversation_id": "other", "user_id": "b"})
+    builds.link_spec("other", "b", "other-spec")
+    with TestClient(app) as browser:
+        browser.cookies.set("access_token", token("b")["Authorization"].split()[1])
+        assert browser.post("/conversations/other/builds").status_code == 200
+        assert browser.get(ROOT + "/builds").status_code == 404
+    assert db.build_attempts.count_documents({"user_id": "b"}) == 1
+
+
 def test_chat_handoff_and_existing_routes(api, db, monkeypatch):
     observed = []
 
@@ -167,3 +185,15 @@ def test_chat_handoff_and_existing_routes(api, db, monkeypatch):
         assert anonymous.post("/chat", json=chat).status_code == 200
         assert observed[-1]["user_id"] == "claimed"
         assert observed[0]["session_id"] != observed[-1]["session_id"]
+
+
+def test_failed_build_releases_reserved_slot(api, db, model, fast_review, monkeypatch):
+    approve(api)
+
+    def fail_invoke(*args, **kwargs):
+        raise builds.BuildError(503, "Upstream model unavailable.")
+
+    monkeypatch.setattr(get_orchestrator(), "_invoke_agent2", fail_invoke)
+    for _ in range(4):
+        assert api.post(ROOT + "/builds").status_code == 503
+    assert db.build_attempts.count_documents({"user_id": "a"}) == 0

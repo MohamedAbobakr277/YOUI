@@ -1,6 +1,7 @@
 from typing import TypeVar
 
 import httpx
+from langchain_anthropic import ChatAnthropic
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 from pydantic import BaseModel
@@ -73,8 +74,59 @@ def _request_groq_page(key, messages):
     return source, finish_reason
 
 
-def _build_llm(model_name: str) -> ChatGoogleGenerativeAI:
+def active_provider(model_name: str | None = None) -> str:
+    if model_name:
+        lower = model_name.strip().lower()
+        if lower.startswith("claude"):
+            return "anthropic"
+        if lower.startswith("gemini"):
+            return "gemini"
+    return get_settings().effective_llm_provider
+
+
+def has_llm_credentials(provider: str | None = None) -> bool:
     settings = get_settings()
+    resolved = provider or active_provider()
+    if resolved == "anthropic":
+        return bool(settings.anthropic_api_key)
+    return bool(settings.google_api_key)
+
+
+def _resolve_models(model_name: str | None, role: str) -> tuple[str, str, str]:
+    settings = get_settings()
+    provider = active_provider(model_name)
+    if provider == "anthropic":
+        role_map = {
+            "chat": settings.anthropic_chat_model,
+            "structurer": settings.anthropic_structurer_model,
+            "judge": settings.anthropic_judge_model,
+        }
+        primary = model_name or role_map.get(role, settings.anthropic_chat_model)
+        return provider, primary, settings.anthropic_fallback_model
+
+    role_map = {
+        "chat": settings.gemini_chat_model,
+        "structurer": settings.gemini_structurer_model,
+        "judge": settings.gemini_judge_model,
+    }
+    primary = model_name or role_map.get(role, settings.gemini_chat_model)
+    return provider, primary, settings.gemini_fallback_model
+
+
+def _build_llm(model_name: str, provider: str | None = None):
+    settings = get_settings()
+    resolved = provider or active_provider(model_name)
+    if resolved == "anthropic":
+        if not settings.anthropic_api_key:
+            raise ValueError("ANTHROPIC_API_KEY is missing in environment variables.")
+        return ChatAnthropic(
+            model=model_name,
+            anthropic_api_key=settings.anthropic_api_key,
+            max_tokens=settings.anthropic_max_tokens,
+            default_request_timeout=settings.anthropic_timeout_seconds,
+            max_retries=settings.anthropic_max_retries,
+        )
+
     if not settings.google_api_key:
         raise ValueError("GOOGLE_API_KEY is missing in environment variables.")
     return ChatGoogleGenerativeAI(
@@ -85,21 +137,17 @@ def _build_llm(model_name: str) -> ChatGoogleGenerativeAI:
     )
 
 
-def get_chat_model(model_name: str | None = None):
-    settings = get_settings()
-    primary_name = model_name or settings.gemini_chat_model
-    primary = _build_llm(primary_name)
-    fallback_name = settings.gemini_fallback_model
+def get_chat_model(model_name: str | None = None, *, role: str = "chat"):
+    provider, primary_name, fallback_name = _resolve_models(model_name, role)
+    primary = _build_llm(primary_name, provider)
     if fallback_name and fallback_name != primary_name:
-        return primary.with_fallbacks([_build_llm(fallback_name)])
+        return primary.with_fallbacks([_build_llm(fallback_name, provider)])
     return primary
 
 
-def get_structured_model(schema: type[T], model_name: str | None = None):
-    settings = get_settings()
-    primary_name = model_name or settings.gemini_chat_model
-    primary = _build_llm(primary_name).with_structured_output(schema)
-    fallback_name = settings.gemini_fallback_model
+def get_structured_model(schema: type[T], model_name: str | None = None, *, role: str = "chat"):
+    provider, primary_name, fallback_name = _resolve_models(model_name, role)
+    primary = _build_llm(primary_name, provider).with_structured_output(schema)
     if fallback_name and fallback_name != primary_name:
-        return primary.with_fallbacks([_build_llm(fallback_name).with_structured_output(schema)])
+        return primary.with_fallbacks([_build_llm(fallback_name, provider).with_structured_output(schema)])
     return primary

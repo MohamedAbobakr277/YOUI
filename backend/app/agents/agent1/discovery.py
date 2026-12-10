@@ -3,7 +3,6 @@ from langchain_core.messages import AIMessage, SystemMessage, trim_messages
 from langgraph.graph import END
 from app.agents.agent1.prompts.discovery import YOUI_DISCOVERY_SYSTEM_PROMPT
 from app.agents.agent1.state import YouIState
-from app.config.settings import get_settings
 from app.llm.client import get_chat_model
 
 DISCOVERY_COMPLETION_MARKER = "YouI Complete Design Specification"
@@ -25,8 +24,7 @@ def _extract_text_content(content: Any) -> str:
 
 
 def discovery_agent_node(state: YouIState) -> dict[str, Any]:
-    settings = get_settings()
-    llm = get_chat_model(settings.gemini_chat_model)
+    llm = get_chat_model(role="chat")
 
     windowed_messages = trim_messages(
         state["messages"],

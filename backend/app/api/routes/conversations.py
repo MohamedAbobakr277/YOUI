@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
-from app.api.dependencies.auth import get_current_user_id
+from app.api.dependencies.user import current_user
 from app.api.dependencies.orchestrator import get_orchestrator
 from app.exporters.google_docs_export import export_to_google_docs
 from app.repositories import conversations as conv_repo
@@ -18,14 +18,14 @@ router = APIRouter(prefix="/conversations", tags=["conversations"])
 
 
 @router.get("", response_model=list[ConversationSummary])
-def list_conversations(user_id: str = Depends(get_current_user_id)):
+def list_conversations(user_id: str = Depends(current_user)):
     return conversation_service.list_user_conversations(user_id)
 
 
 @router.post("", response_model=ConversationDetail)
 def create_conversation(
     request: ConversationCreate | None = None,
-    user_id: str = Depends(get_current_user_id),
+    user_id: str = Depends(current_user),
 ):
     title = request.title if request else "New Design Chat"
     conv = conversation_service.start_conversation(user_id=user_id, title=title)
@@ -35,7 +35,7 @@ def create_conversation(
 @router.get("/{conversation_id}", response_model=ConversationDetail)
 def get_conversation(
     conversation_id: str,
-    user_id: str = Depends(get_current_user_id),
+    user_id: str = Depends(current_user),
 ):
     detail = conversation_service.get_conversation_detail(conversation_id, user_id)
     if not detail:
@@ -50,7 +50,7 @@ def get_conversation(
 def rename_conversation(
     conversation_id: str,
     request: ConversationRename,
-    user_id: str = Depends(get_current_user_id),
+    user_id: str = Depends(current_user),
 ):
     updated = conversation_service.rename_user_conversation(
         conversation_id=conversation_id,
@@ -68,7 +68,7 @@ def rename_conversation(
 @router.delete("/{conversation_id}")
 def delete_conversation(
     conversation_id: str,
-    user_id: str = Depends(get_current_user_id),
+    user_id: str = Depends(current_user),
 ) -> dict[str, bool]:
     deleted = conversation_service.delete_user_conversation(conversation_id, user_id)
     if not deleted:
@@ -83,7 +83,7 @@ def delete_conversation(
 def stream_message(
     conversation_id: str,
     request: ConversationMessageRequest,
-    user_id: str = Depends(get_current_user_id),
+    user_id: str = Depends(current_user),
     orchestrator: YouIOrchestrator = Depends(get_orchestrator),
 ) -> StreamingResponse:
     return StreamingResponse(
@@ -100,7 +100,7 @@ def stream_message(
 @router.post("/{conversation_id}/export/google-docs")
 def export_conversation_to_google_docs(
     conversation_id: str,
-    user_id: str = Depends(get_current_user_id),
+    user_id: str = Depends(current_user),
 ) -> dict[str, str]:
     conv = conv_repo.get_conversation(conversation_id, user_id)
     if not conv or not conv.get("formatted_doc_text"):

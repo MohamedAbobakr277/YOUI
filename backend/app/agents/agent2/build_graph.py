@@ -35,16 +35,17 @@ def generate_tokens_node(state):
 
 def generate_page(spec, page, source=None, issues=None, edit_instruction=None):
     prompt = page_prompt(spec, page, source, issues, edit_instruction)
-    provider = get_settings().agent2_build_provider if edit_instruction is None else "gemini"
+    settings = get_settings()
+    provider = settings.effective_build_provider if edit_instruction is None else settings.effective_llm_provider
     if provider == "groq":
         try:
             source = client.generate_groq_page(prompt)
         except client.GroqGenerationError as exc:
             raise builds.BuildError(502, str(exc)) from exc
-    elif provider == "gemini":
+    elif provider in ("gemini", "anthropic"):
         source = client.get_chat_model().invoke(prompt).text
     else:
-        raise builds.BuildError(503, "Set AGENT2_BUILD_PROVIDER to gemini or groq.")
+        raise builds.BuildError(503, "Set AGENT2_BUILD_PROVIDER to anthropic, gemini, or groq.")
     return normalize_jsx(source)
 
 

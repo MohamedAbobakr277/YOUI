@@ -172,7 +172,7 @@ curl -X POST http://localhost:8000/chat \
   -d '{"message":"A calm telehealth clinic for busy professionals","session_id":"manual-test-1"}'
 ```
 
-For local conversation endpoints, the backend accepts an `X-User-Id` header (for example, `X-User-Id: manual-tester`) instead of requiring a bearer token. Try listing conversations with `curl -H 'X-User-Id: manual-tester' http://localhost:8000/conversations`. A valid Google API key and MongoDB connection are needed for the AI and persistence flows.
+Conversation and build endpoints use the signed-in session cookie or a signed bearer token. The build quota belongs to the verified account ID. A valid Google API key and MongoDB connection are needed for the AI and persistence flows.
 
 ---
 
@@ -307,7 +307,7 @@ python -m app.review.assets
 
 The reviewer uses a sandboxed Chromium process with offline React 18, Babel and Tailwind v3 bundles. Set `YOUI_CHROMIUM_PATH` to select an existing Chromium executable. Linux hosts need Chromium's system dependencies and support for its process sandbox. Run `python -m pytest` from `backend/` to exercise the graphs and routes. The conversation tests start an isolated temporary MongoDB and require `mongod` on PATH.
 
-Configure MongoDB, Gemini and a private `YOUI_JWT_SECRET` shared with your token issuer. Send an HS256 bearer JWT containing a string `sub` and an `exp` timestamp. An authenticated `POST /chat` binds the conversation to the token subject. Existing unauthenticated Agent 1 sessions continue to support discovery and spec export. The backend expects tokens from an issuer and does not provide a login screen.
+Configure MongoDB, Gemini and a private `JWT_SECRET_KEY` shared with your token issuer. Send an HS256 bearer JWT containing a string `sub` and an `exp` timestamp. An authenticated `POST /chat` binds the conversation to the token subject. Existing unauthenticated Agent 1 sessions continue to support discovery and spec export. The browser login flow sets an HTTP-only session cookie.
 
 After Agent 1 returns a complete specification, the client can use the following endpoints with the same bearer token.
 

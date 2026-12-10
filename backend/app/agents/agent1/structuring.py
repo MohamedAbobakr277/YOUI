@@ -1,7 +1,6 @@
 from typing import Any
 from app.agents.agent1.prompts.discovery import SPEC_STRUCTURER_PROMPT_TEMPLATE
 from app.agents.agent1.state import YouIState
-from app.config.settings import get_settings
 from app.domain.fingerprint import build_fingerprint_text, generate_spec_id
 from app.domain.validation import ALLOWED_WEB_FONTS, validate_spec
 from app.llm.client import get_structured_model
@@ -20,8 +19,7 @@ def init_loop_state_node(state: YouIState) -> dict[str, Any]:
 
 
 def spec_structurer_node(state: YouIState) -> dict[str, Any]:
-    settings = get_settings()
-    llm = get_structured_model(DesignSpec, model_name=settings.gemini_structurer_model)
+    llm = get_structured_model(DesignSpec, role="structurer")
 
     prompt = SPEC_STRUCTURER_PROMPT_TEMPLATE.format(
         draft_spec_text=state.get("draft_spec_text", ""),

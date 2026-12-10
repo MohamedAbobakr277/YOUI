@@ -15,7 +15,7 @@ class MongoDBResources:
     database: Database[dict[str, Any]]
     specs_collection: Collection[dict[str, Any]]
     vectors_collection: Collection[dict[str, Any]]
-    vector_store: MongoDBAtlasVectorSearch
+    vector_store: MongoDBAtlasVectorSearch | None
 
 
 @lru_cache(maxsize=1)
@@ -76,7 +76,12 @@ def get_mongodb_resources() -> MongoDBResources:
     database = get_database(client)
     specs_collection = get_specs_collection(database)
     vectors_collection = get_vectors_collection(database)
-    vector_store = get_vector_store(vectors_collection)
+    vector_store: MongoDBAtlasVectorSearch | None = None
+    if get_settings().google_api_key:
+        try:
+            vector_store = get_vector_store(vectors_collection)
+        except Exception:
+            vector_store = None
     return MongoDBResources(
         client=client,
         database=database,

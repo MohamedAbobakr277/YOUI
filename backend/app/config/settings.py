@@ -8,6 +8,15 @@ ENV_PATH = Path(__file__).resolve().parents[3] / ".env"
 load_dotenv(dotenv_path=ENV_PATH)
 
 
+def _normalize_provider(value: str) -> str:
+    normalized = value.strip().lower()
+    if normalized in ("claude", "anthropic"):
+        return "anthropic"
+    if normalized in ("google", "gemini"):
+        return "gemini"
+    return normalized or "auto"
+
+
 @dataclass(frozen=True)
 class Settings:
     google_api_key: str
@@ -34,8 +43,33 @@ class Settings:
     jwt_algorithm: str
     jwt_access_token_expire_minutes: int
     uniqueness_threshold: float
-    agent2_build_provider: str = "gemini"
+    agent2_build_provider: str = "auto"
     groq_api_key: str = ""
+    anthropic_api_key: str = ""
+    anthropic_chat_model: str = "claude-sonnet-4-6"
+    anthropic_structurer_model: str = "claude-haiku-4-5-20251001"
+    anthropic_judge_model: str = "claude-haiku-4-5-20251001"
+    anthropic_fallback_model: str = "claude-haiku-4-5-20251001"
+    anthropic_timeout_seconds: float = 120.0
+    anthropic_max_retries: int = 1
+    anthropic_max_tokens: int = 64000
+    llm_provider: str = "auto"
+
+    @property
+    def effective_llm_provider(self) -> str:
+        provider = _normalize_provider(self.llm_provider)
+        if provider != "auto":
+            return provider
+        if self.anthropic_api_key:
+            return "anthropic"
+        return "gemini"
+
+    @property
+    def effective_build_provider(self) -> str:
+        provider = _normalize_provider(self.agent2_build_provider)
+        if provider == "auto":
+            return self.effective_llm_provider
+        return provider
 
 
 @lru_cache(maxsize=1)
@@ -66,6 +100,15 @@ def get_settings() -> Settings:
         jwt_algorithm=os.getenv("JWT_ALGORITHM", "HS256").strip(),
         jwt_access_token_expire_minutes=int(os.getenv("JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "30").strip()),
         uniqueness_threshold=float(os.getenv("UNIQUENESS_THRESHOLD", "50").strip()),
-        agent2_build_provider=os.getenv("AGENT2_BUILD_PROVIDER", "gemini").strip().lower(),
+        agent2_build_provider=_normalize_provider(os.getenv("AGENT2_BUILD_PROVIDER", "auto")),
         groq_api_key=os.getenv("GROQ_API_KEY", "").strip(),
+        anthropic_api_key=os.getenv("ANTHROPIC_API_KEY", "").strip(),
+        anthropic_chat_model=os.getenv("ANTHROPIC_CHAT_MODEL", "claude-sonnet-4-6").strip(),
+        anthropic_structurer_model=os.getenv("ANTHROPIC_STRUCTURER_MODEL", "claude-haiku-4-5-20251001").strip(),
+        anthropic_judge_model=os.getenv("ANTHROPIC_JUDGE_MODEL", "claude-haiku-4-5-20251001").strip(),
+        anthropic_fallback_model=os.getenv("ANTHROPIC_FALLBACK_MODEL", "claude-haiku-4-5-20251001").strip(),
+        anthropic_timeout_seconds=float(os.getenv("ANTHROPIC_TIMEOUT_SECONDS", "120").strip()),
+        anthropic_max_retries=int(os.getenv("ANTHROPIC_MAX_RETRIES", "1").strip()),
+        anthropic_max_tokens=int(os.getenv("ANTHROPIC_MAX_TOKENS", "64000").strip()),
+        llm_provider=_normalize_provider(os.getenv("LLM_PROVIDER", "auto")),
     )

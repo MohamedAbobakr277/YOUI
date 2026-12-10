@@ -1,7 +1,7 @@
 from typing import Annotated
 
 import jwt
-from fastapi import Depends, Header, HTTPException
+from fastapi import Cookie, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.config.settings import get_settings
@@ -11,15 +11,17 @@ bearer = HTTPBearer(auto_error=False)
 
 def optional_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
-    x_user_id: str | None = Header(default=None),
+    access_token: str | None = Cookie(default=None),
 ) -> str | None:
-    if credentials is None:
-        return (x_user_id or "demo-user").strip()
-    secret = get_settings().jwt_secret
+    token = credentials.credentials if credentials else access_token
+    if not token:
+        return None
+    settings = get_settings()
+    secret = settings.jwt_secret
     if not secret:
-        raise HTTPException(503, "Configure YOUI_JWT_SECRET to enable authenticated conversations.")
+        raise HTTPException(503, "Configure JWT_SECRET_KEY to enable authenticated conversations.")
     try:
-        payload = jwt.decode(credentials.credentials, secret, algorithms=["HS256"],
+        payload = jwt.decode(token, secret, algorithms=[settings.jwt_algorithm],
                              options={"require": ["sub", "exp"]})
         if not isinstance(payload["sub"], str) or not payload["sub"]:
             raise jwt.InvalidTokenError()
@@ -30,5 +32,5 @@ def optional_user(
 
 def current_user(user_id: Annotated[str | None, Depends(optional_user)]) -> str:
     if user_id is None:
-        raise HTTPException(401, "A bearer access token is required.")
+        raise HTTPException(401, "Sign in to access this resource.")
     return user_id

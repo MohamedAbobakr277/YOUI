@@ -5,7 +5,7 @@ import uuid
 from typing import Any
 from langchain_core.messages import HumanMessage
 from app.agents.agent1.graph import build_youi_graph
-from app.config.settings import get_settings
+from app.llm.client import has_llm_credentials
 
 
 def _configure_logging(debug: bool = False) -> None:
@@ -67,9 +67,8 @@ def _print_node_progress(node_name: str, update: dict[str, Any], max_attempts: i
 def run_cli(debug: bool = False) -> None:
     _configure_logging(debug=debug)
 
-    settings = get_settings()
-    if not settings.google_api_key:
-        print("GOOGLE_API_KEY is not set. Copy .env.example to .env and add your keys first.")
+    if not has_llm_credentials():
+        print("ANTHROPIC_API_KEY or GOOGLE_API_KEY is not set in .env.")
         return
 
     graph = build_youi_graph()

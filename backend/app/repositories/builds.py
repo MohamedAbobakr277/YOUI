@@ -97,9 +97,9 @@ def reserve_attempt(user_id, conversation_id):
                               "created_at": {"$lte": now - window}}, {"$unset": {"slot": ""}})
         for slot in range(3):
             try:
-                attempts.insert_one({"user_id": user_id, "conversation_id": conversation_id,
-                                     "created_at": now, "slot": slot})
-                return
+                inserted = attempts.insert_one({"user_id": user_id, "conversation_id": conversation_id,
+                                                "created_at": now, "slot": slot})
+                return inserted.inserted_id
             except DuplicateKeyError:
                 continue
         active = list(attempts.find({"user_id": user_id, "slot": {"$exists": True}},
@@ -107,6 +107,11 @@ def reserve_attempt(user_id, conversation_id):
         if len(active) == 3:
             unlock = active[0]["created_at"].replace(tzinfo=timezone.utc) + window
             raise BuildError(429, "Build limit reached.", unlocks_at=unlock.isoformat())
+
+
+def release_attempt(attempt_id):
+    if attempt_id is not None:
+        database().build_attempts.delete_one({"_id": attempt_id})
 
 
 def get_build(conversation_id, user_id, build_id):

@@ -9,7 +9,7 @@ from app.agents.agent1.state import YouIState
 from app.exporters.erpnext_export import sync_spec_to_erpnext
 from app.exporters.google_docs_export import export_to_google_docs
 from app.exporters.markdown_export import format_spec_markdown
-from app.repositories.specs import get_mongodb_resources, get_vector_store
+from app.repositories.specs import get_mongodb_resources
 
 logger = logging.getLogger("youi.integrations")
 
@@ -73,7 +73,7 @@ def persist_spec_node(state: YouIState) -> dict[str, Any]:
     )
 
     fingerprint_text = state.get("fingerprint_text", "")
-    if fingerprint_text:
+    if fingerprint_text and resources.vector_store is not None:
         splitter = RecursiveCharacterTextSplitter(chunk_size=2000, chunk_overlap=0)
         chunks = splitter.split_text(fingerprint_text)
         documents = [
@@ -90,8 +90,7 @@ def persist_spec_node(state: YouIState) -> dict[str, Any]:
             for chunk in chunks
         ]
         try:
-            vector_store = get_vector_store(resources.vectors_collection)
-            vector_store.add_documents(documents)
+            resources.vector_store.add_documents(documents)
         except Exception as exc:
             logger.warning("[Integrations] Vector store insert failed: %s", exc)
 

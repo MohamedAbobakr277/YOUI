@@ -181,6 +181,7 @@ class YouIOrchestrator:
 
         payload: dict[str, Any] = {
             "messages": [*history_messages, HumanMessage(content=message)],
+            "authenticated": True,
             "user_id": user_id,
             "conversation_id": conversation_id,
             "user_override": user_override,
@@ -309,12 +310,16 @@ class YouIOrchestrator:
         conversation = builds.owned_conversation(conversation_id, user_id)
         record = builds.current_spec(conversation, user_id)
         spec = approved_spec(record)
-        builds.reserve_attempt(user_id, conversation_id)
-        return self._invoke_agent2(self._build_graph, {
-            "conversation_id": conversation_id, "user_id": user_id, "spec_id": record["spec_id"],
-            "spec": spec.model_dump(mode="json"), "revision": conversation.get("revision", 0),
-            "expected_head": conversation.get("build_id"), "parent_version": None, "version": 1,
-        }, "build")
+        attempt_id = builds.reserve_attempt(user_id, conversation_id)
+        try:
+            return self._invoke_agent2(self._build_graph, {
+                "conversation_id": conversation_id, "user_id": user_id, "spec_id": record["spec_id"],
+                "spec": spec.model_dump(mode="json"), "revision": conversation.get("revision", 0),
+                "expected_head": conversation.get("build_id"), "parent_version": None, "version": 1,
+            }, "build")
+        except Exception:
+            builds.release_attempt(attempt_id)
+            raise
 
     def run_edit(self, conversation_id: str, user_id: str, edit_instruction: str):
         conversation = builds.owned_conversation(conversation_id, user_id)

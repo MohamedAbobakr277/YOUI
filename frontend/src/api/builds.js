@@ -1,65 +1,56 @@
-const API_BASE = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
-
-function getAuthHeaders(extra = {}) {
-  try {
-    const raw = localStorage.getItem("youi_user");
-    const parsed = raw ? JSON.parse(raw) : null;
-    if (parsed?.email) {
-      return { ...extra, "X-User-Id": parsed.email };
-    }
-  } catch {
-    // ignore invalid storage
-  }
-  return extra;
-}
+import { API_BASE } from "./base.js";
 
 async function parseError(response) {
   try {
     const payload = await response.json();
     const detail = payload?.detail;
+    if (response.status === 429 && detail?.unlocks_at) {
+      const unlock = new Date(detail.unlocks_at);
+      if (!Number.isNaN(unlock.getTime())) {
+        return `YOUI build limit reached. You can start another build after ${unlock.toLocaleString()}.`;
+      }
+    }
     if (typeof detail === "string") return detail;
     if (typeof detail === "object") {
       return detail?.error?.message || detail?.message || JSON.stringify(detail);
     }
     return `Request failed (${response.status})`;
   } catch {
-    return `Request failed (${response.status})`;
+    return `Request failed (HTTP ${response.status}). Check the backend terminal for details.`;
   }
 }
 
-export async function approveSpec(conversationId, specId) {
-  const res = await fetch(`${API_BASE}/conversations/${conversationId}/specs/${specId}/approve`, {
-    method: "POST",
-    headers: getAuthHeaders(),
-    credentials: "include",
-  });
-  if (!res.ok) throw new Error(await parseError(res));
+async function postBuildStep(path, step) {
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { method: "POST", credentials: "include" });
+  } catch (err) {
+    throw new Error(`${step}: no response was readable from ${API_BASE}. Check the backend terminal.`, { cause: err });
+  }
+  if (!res.ok) throw new Error(`${step}: ${await parseError(res)}`);
   return res.json();
+}
+
+export function approveSpec(conversationId, specId) {
+  return postBuildStep(`/conversations/${conversationId}/specs/${specId}/approve`, "Spec approval");
 }
 
 export async function getBuild(conversationId) {
   const res = await fetch(`${API_BASE}/conversations/${conversationId}/builds`, {
-    headers: getAuthHeaders(),
     credentials: "include",
   });
   if (!res.ok) throw new Error(await parseError(res));
   return res.json();
 }
 
-export async function startBuild(conversationId) {
-  const res = await fetch(`${API_BASE}/conversations/${conversationId}/builds`, {
-    method: "POST",
-    headers: getAuthHeaders(),
-    credentials: "include",
-  });
-  if (!res.ok) throw new Error(await parseError(res));
-  return res.json();
+export function startBuild(conversationId) {
+  return postBuildStep(`/conversations/${conversationId}/builds`, "Agent 2 build");
 }
 
 export async function editBuild(conversationId, editInstruction) {
   const res = await fetch(`${API_BASE}/conversations/${conversationId}/edits`, {
     method: "POST",
-    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+    headers: { "Content-Type": "application/json" },
     credentials: "include",
     body: JSON.stringify({ edit_instruction: editInstruction }),
   });
@@ -70,7 +61,6 @@ export async function editBuild(conversationId, editInstruction) {
 export async function revertBuild(conversationId) {
   const res = await fetch(`${API_BASE}/conversations/${conversationId}/builds/revert`, {
     method: "POST",
-    headers: getAuthHeaders(),
     credentials: "include",
   });
   if (!res.ok) throw new Error(await parseError(res));

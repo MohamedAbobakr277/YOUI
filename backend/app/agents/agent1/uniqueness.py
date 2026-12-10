@@ -4,8 +4,7 @@ import traceback
 from typing import Any
 from app.agents.agent1.prompts.uniqueness import SIMILARITY_JUDGE_PROMPT_TEMPLATE
 from app.agents.agent1.state import YouIState
-from app.config.settings import get_settings
-from app.llm.client import get_structured_model
+from app.llm.client import get_structured_model, has_llm_credentials
 from app.repositories.specs import get_vector_store
 from app.schemas.uniqueness import SimilarityJudgment
 
@@ -63,11 +62,10 @@ def route_after_filter(state: YouIState) -> str:
 
 
 def similarity_judge_node(state: YouIState) -> dict[str, Any]:
-    settings = get_settings()
     candidates = state.get("candidates", [])
     logger.debug("[Judge] Running similarity judge on %d candidates...", len(candidates))
 
-    if not settings.google_api_key:
+    if not has_llm_credentials():
         return {
             "judgment": {
                 "is_duplicate": False,
@@ -78,7 +76,7 @@ def similarity_judge_node(state: YouIState) -> dict[str, Any]:
         }
 
     try:
-        llm = get_structured_model(SimilarityJudgment, model_name=settings.gemini_judge_model)
+        llm = get_structured_model(SimilarityJudgment, role="judge")
         prompt = SIMILARITY_JUDGE_PROMPT_TEMPLATE.format(
             new_spec_json=json.dumps(state.get("spec", {}), indent=2),
             historical_specs_json=json.dumps(candidates, indent=2),

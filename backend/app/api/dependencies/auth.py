@@ -1,5 +1,1 @@
-from fastapi import Header
-
-
-def get_current_user_id(x_user_id: str | None = Header(default=None)) -> str:
-    return (x_user_id or "demo-user").strip()
+from app.api.dependencies.user import current_user as get_current_user_id

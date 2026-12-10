@@ -1,17 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
-
-function getAuthHeaders(extra = {}) {
-  try {
-    const raw = localStorage.getItem("youi_user");
-    const parsed = raw ? JSON.parse(raw) : null;
-    if (parsed?.email) {
-      return { ...extra, "X-User-Id": parsed.email };
-    }
-  } catch {
-    // ignore invalid storage
-  }
-  return extra;
-}
+import { API_BASE } from "./base.js";
 
 async function parseError(response) {
   try {
@@ -25,7 +12,6 @@ async function parseError(response) {
 
 export async function listConversations() {
   const res = await fetch(`${API_BASE}/conversations`, {
-    headers: getAuthHeaders(),
     credentials: "include",
   });
   if (!res.ok) throw new Error(await parseError(res));
@@ -35,7 +21,7 @@ export async function listConversations() {
 export async function createConversation(title = "New Design Chat") {
   const res = await fetch(`${API_BASE}/conversations`, {
     method: "POST",
-    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+    headers: { "Content-Type": "application/json" },
     credentials: "include",
     body: JSON.stringify({ title }),
   });
@@ -45,7 +31,6 @@ export async function createConversation(title = "New Design Chat") {
 
 export async function getConversation(conversationId) {
   const res = await fetch(`${API_BASE}/conversations/${conversationId}`, {
-    headers: getAuthHeaders(),
     credentials: "include",
   });
   if (!res.ok) throw new Error(await parseError(res));
@@ -55,7 +40,7 @@ export async function getConversation(conversationId) {
 export async function renameConversation(conversationId, title) {
   const res = await fetch(`${API_BASE}/conversations/${conversationId}`, {
     method: "PATCH",
-    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+    headers: { "Content-Type": "application/json" },
     credentials: "include",
     body: JSON.stringify({ title }),
   });
@@ -66,7 +51,6 @@ export async function renameConversation(conversationId, title) {
 export async function deleteConversation(conversationId) {
   const res = await fetch(`${API_BASE}/conversations/${conversationId}`, {
     method: "DELETE",
-    headers: getAuthHeaders(),
     credentials: "include",
   });
   if (!res.ok) throw new Error(await parseError(res));
@@ -76,7 +60,7 @@ export async function deleteConversation(conversationId) {
 export async function streamMessage(conversationId, message, onEvent, signal) {
   const res = await fetch(`${API_BASE}/conversations/${conversationId}/messages`, {
     method: "POST",
-    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+    headers: { "Content-Type": "application/json" },
     credentials: "include",
     body: JSON.stringify({ message }),
     signal,
@@ -118,7 +102,6 @@ export function getSpecExportUrl(specId, format) {
 export async function saveConversationToGoogleDocs(conversationId) {
   const res = await fetch(`${API_BASE}/conversations/${conversationId}/export/google-docs`, {
     method: "POST",
-    headers: getAuthHeaders(),
     credentials: "include",
   });
   if (!res.ok) throw new Error(await parseError(res));
