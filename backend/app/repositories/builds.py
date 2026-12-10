@@ -23,18 +23,24 @@ def database():
     return get_database()
 
 
+def conversation_filter(conversation_id, user_id):
+    return {"$or": [{"_id": conversation_id}, {"id": conversation_id}], "user_id": user_id}
+
+
 def claim_conversation(conversation_id, user_id):
+    collection = database().conversations
+    if collection.find_one(conversation_filter(conversation_id, user_id), {"_id": 1}):
+        return
     try:
-        database().conversations.update_one(
-            {"_id": conversation_id, "user_id": user_id},
-            {"$setOnInsert": {"revision": 0, "build_id": None}}, upsert=True,
-        )
+        collection.insert_one({
+            "_id": conversation_id, "user_id": user_id, "revision": 0, "build_id": None,
+        })
     except DuplicateKeyError:
         raise BuildError(404, "Conversation not found.") from None
 
 
 def owned_conversation(conversation_id, user_id):
-    doc = database().conversations.find_one({"_id": conversation_id, "user_id": user_id})
+    doc = database().conversations.find_one(conversation_filter(conversation_id, user_id))
     if not doc:
         raise BuildError(404, "Conversation not found.")
     return doc
@@ -42,14 +48,15 @@ def owned_conversation(conversation_id, user_id):
 
 def link_spec(conversation_id, user_id, spec_id):
     database().conversations.update_one(
-        {"_id": conversation_id, "user_id": user_id},
+        conversation_filter(conversation_id, user_id),
         {"$set": {"spec_id": spec_id, "build_id": None}, "$inc": {"revision": 1}},
     )
 
 
 def current_spec(conversation, user_id):
+    conversation_id = conversation.get("id") or conversation.get("_id")
     spec = get_specs_collection(database()).find_one({
-        "conversation_id": conversation["_id"], "user_id": user_id,
+        "conversation_id": conversation_id, "user_id": user_id,
         "spec_id": conversation.get("spec_id"),
     }, {"_id": 0})
     if not spec:
@@ -110,8 +117,13 @@ def get_build(conversation_id, user_id, build_id):
 
 
 def move_head(conversation_id, user_id, previous, revision, current):
+    query = {**conversation_filter(conversation_id, user_id), "build_id": previous}
+    if revision:
+        query["revision"] = revision
+    else:
+        query["$and"] = [{"$or": [{"revision": 0}, {"revision": {"$exists": False}}]}]
     changed = database().conversations.update_one(
-        {"_id": conversation_id, "user_id": user_id, "build_id": previous, "revision": revision},
+        query,
         {"$set": {"build_id": current}, "$inc": {"revision": 1}},
     )
     if not changed.matched_count:

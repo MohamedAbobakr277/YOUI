@@ -22,6 +22,21 @@ def approve(conversation_id: str, spec_id: str, user: User):
     return builds.approve_spec(conversation_id, user, spec_id)
 
 
+@router.get("/builds")
+def get_build(conversation_id: str, user: User):
+    conversation = builds.owned_conversation(conversation_id, user)
+    build_id = conversation.get("build_id")
+    if not build_id:
+        return {"build_id": None, "version": 0, "files": {}, "review_report": None}
+    build = builds.get_build(conversation_id, user, build_id)
+    return {
+        "build_id": build.get("build_id"),
+        "version": build.get("version"),
+        "files": build.get("files", {}),
+        "review_report": build.get("review_report"),
+    }
+
+
 @router.post("/builds")
 def build(conversation_id: str, user: User, orchestrator: Orchestrator):
     return orchestrator.run_build(conversation_id, user)

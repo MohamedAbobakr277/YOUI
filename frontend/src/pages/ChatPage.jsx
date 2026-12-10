@@ -9,6 +9,8 @@ import {
   saveConversationToGoogleDocs,
   streamMessage,
 } from "../api/conversations.js";
+import { approveSpec, editBuild, getBuild, revertBuild, startBuild } from "../api/builds.js";
+import { CanvasPanel } from "../components/chat/CanvasPanel.jsx";
 import { HistorySidebar } from "../components/chat/HistorySidebar.jsx";
 import { MessageList } from "../components/chat/MessageList.jsx";
 import { PillarProgressBar } from "../components/chat/PillarProgressBar.jsx";
@@ -32,6 +34,10 @@ export function ChatPage({ onBack, user }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarHoverOpen, setSidebarHoverOpen] = useState(false);
+  const [specPanelOpen, setSpecPanelOpen] = useState(true);
+  const [buildData, setBuildData] = useState(null);
+  const [isBuilding, setIsBuilding] = useState(false);
+  const [rightTab, setRightTab] = useState("spec");
 
   const inputRef = useRef(null);
   const abortRef = useRef(null);
@@ -73,6 +79,7 @@ export function ChatPage({ onBack, user }) {
     setErrorMsg("");
     setSidebarOpen(false);
     setActiveId(convId);
+    setBuildData(null);
     const cached = convCacheRef.current[convId];
     if (cached) {
       applyDetail(cached);
@@ -81,6 +88,16 @@ export function ChatPage({ onBack, user }) {
       const detail = await getConversation(convId);
       convCacheRef.current[convId] = detail;
       applyDetail(detail);
+      if (detail.is_spec_complete) {
+        try {
+          const existingBuild = await getBuild(convId);
+          setBuildData(existingBuild);
+        } catch {
+          setBuildData(null);
+        }
+      } else {
+        setBuildData(null);
+      }
     } catch (err) {
       if (!cached) {
         setErrorMsg(err.message || "Could not open conversation.");
@@ -97,6 +114,19 @@ export function ChatPage({ onBack, user }) {
     })();
   }, [loadHistory, openConversation]);
 
+  useEffect(() => {
+    if (activeId && rightTab === "canvas") {
+      (async () => {
+        try {
+          const build = await getBuild(activeId);
+          setBuildData(build.build_id ? build : null);
+        } catch (err) {
+          console.error("Failed to load build:", err);
+        }
+      })();
+    }
+  }, [activeId, rightTab]);
+
   const handleNewChat = async () => {
     setErrorMsg("");
     setSidebarOpen(false);
@@ -108,6 +138,8 @@ export function ChatPage({ onBack, user }) {
       setPillars(EMPTY_PILLARS);
       setSuggestions([]);
       setSpecData(null);
+      setBuildData(null);
+      setRightTab("spec");
       inputRef.current?.focus();
     } catch (err) {
       setErrorMsg(err.message || "Could not create a new chat.");
@@ -249,6 +281,52 @@ export function ChatPage({ onBack, user }) {
     setSpecData((prev) => (prev ? { ...prev, googleDocUrl: res.google_doc_url } : prev));
   };
 
+  const handleBuildUI = async () => {
+    if (!activeId || !specData?.specId || isBuilding) return;
+    setErrorMsg("");
+    setIsBuilding(true);
+    try {
+      await approveSpec(activeId, specData.specId);
+      const built = await startBuild(activeId);
+      setBuildData(built);
+      setRightTab("canvas");
+      setSpecPanelOpen(true);
+    } catch (err) {
+      const message = typeof err === "string" ? err : err?.message || JSON.stringify(err);
+      setErrorMsg(message || "Agent 2 build failed.");
+    } finally {
+      setIsBuilding(false);
+    }
+  };
+
+  const handleEditBuild = async (instruction) => {
+    if (!activeId || isBuilding) return;
+    setErrorMsg("");
+    setIsBuilding(true);
+    try {
+      const updated = await editBuild(activeId, instruction);
+      setBuildData(updated);
+    } catch (err) {
+      setErrorMsg(err.message || "Agent 2 edit failed.");
+    } finally {
+      setIsBuilding(false);
+    }
+  };
+
+  const handleRevertBuild = async () => {
+    if (!activeId || isBuilding) return;
+    setErrorMsg("");
+    setIsBuilding(true);
+    try {
+      const reverted = await revertBuild(activeId);
+      setBuildData(reverted);
+    } catch (err) {
+      setErrorMsg(err.message || "Could not revert build.");
+    } finally {
+      setIsBuilding(false);
+    }
+  };
+
   return (
     <div className="chat-page-shell">
       <div className={`chat-workspace ${sidebarCollapsed ? "is-sidebar-collapsed" : ""}`}>
@@ -310,39 +388,35 @@ export function ChatPage({ onBack, user }) {
               </span>
             </div>
 
-            <div className="stage-live">
-              <span />
-              <span>{isStreaming ? statusLabel : "DISCOVERY STUDIO"}</span>
+            <div className="chat-topbar-right">
+              {specData && !specPanelOpen && (
+                <button
+                  type="button"
+                  className="suggestion-chip chat-open-spec-btn"
+                  onClick={() => setSpecPanelOpen(true)}
+                >
+                  <span>View Spec</span>
+                </button>
+              )}
+              <div className="stage-live">
+                <span />
+                <span>{isStreaming ? statusLabel : "DISCOVERY STUDIO"}</span>
+              </div>
             </div>
           </header>
 
-          <div className="chat-stage-card">
-            <PillarProgressBar progress={pillars} />
+          <div className={`chat-content-split ${specData && specPanelOpen ? "has-spec" : ""}`}>
+            <div className="chat-stage-card">
+              <PillarProgressBar progress={pillars} />
 
-            <MessageList
-              messages={messages}
-              streamingContent={streamingContent}
-              isStreaming={isStreaming}
-              statusLabel={statusLabel}
-              suggestions={suggestions}
-              onPickSuggestion={(chip) => sendMessage(chip)}
-              specSlot={
-                specData ? (
-                  <SpecViewerCard
-                    specId={specData.specId}
-                    specStatus={specData.status}
-                    formattedDocText={specData.formattedDocText}
-                    googleDocUrl={specData.googleDocUrl}
-                    erpnextProjectName={specData.erpnextProjectName}
-                    onSaveGoogleDocs={handleSaveGoogleDocs}
-                    onAskChanges={() => {
-                      setInput("Please update the specification: ");
-                      inputRef.current?.focus();
-                    }}
-                  />
-                ) : null
-              }
-            />
+              <MessageList
+                messages={messages}
+                streamingContent={streamingContent}
+                isStreaming={isStreaming}
+                statusLabel={statusLabel}
+                suggestions={suggestions}
+                onPickSuggestion={(chip) => sendMessage(chip)}
+              />
 
             {errorMsg && (
               <div className="chat-error-banner" role="alert">
@@ -394,6 +468,56 @@ export function ChatPage({ onBack, user }) {
                 <ArrowUp size={15} />
               </button>
             </form>
+          </div>
+
+            {specData && specPanelOpen && (
+              <aside className="chat-spec-pane" aria-label="Specification and Canvas panel">
+                {buildData && (
+                  <div className="chat-right-tabs">
+                    <button
+                      type="button"
+                      className={`suggestion-chip ${rightTab === "spec" ? "is-selected" : ""}`}
+                      onClick={() => setRightTab("spec")}
+                    >
+                      Specification
+                    </button>
+                    <button
+                      type="button"
+                      className={`suggestion-chip ${rightTab === "canvas" ? "is-selected" : ""}`}
+                      onClick={() => setRightTab("canvas")}
+                    >
+                      Canvas (Agent 2)
+                    </button>
+                  </div>
+                )}
+                {rightTab === "canvas" && buildData ? (
+                  <CanvasPanel
+                    conversationId={activeId}
+                    buildData={buildData}
+                    isBuilding={isBuilding}
+                    onEdit={handleEditBuild}
+                    onRevert={handleRevertBuild}
+                    onClose={() => setSpecPanelOpen(false)}
+                  />
+                ) : (
+                  <SpecViewerCard
+                    specId={specData.specId}
+                    specStatus={specData.status}
+                    formattedDocText={specData.formattedDocText}
+                    googleDocUrl={specData.googleDocUrl}
+                    erpnextProjectName={specData.erpnextProjectName}
+                    isBuilding={isBuilding}
+                    onBuildUI={handleBuildUI}
+                    onSaveGoogleDocs={handleSaveGoogleDocs}
+                    onClose={() => setSpecPanelOpen(false)}
+                    onAskChanges={() => {
+                      setInput("Please update the specification: ");
+                      inputRef.current?.focus();
+                    }}
+                  />
+                )}
+              </aside>
+            )}
           </div>
         </main>
       </div>

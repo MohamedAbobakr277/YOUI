@@ -584,7 +584,14 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .chat-icon-btn.is-danger:hover { color: #a1382a; background: #fdf1ef; }
 
 .chat-main-column { display: flex; flex-direction: column; align-items: center; min-width: 0; height: 100vh; overflow: hidden; }
-.chat-stage-card { width: 100%; flex: 1; min-height: 0; padding-bottom: 18px; display: flex; flex-direction: column; align-items: center; overflow: hidden; }
+.chat-topbar-right { display: flex; align-items: center; gap: 12px; }
+.chat-open-spec-btn { border-radius: 999px; min-height: 28px; padding: 0 11px; font-size: 11px; }
+.chat-content-split { flex: 1; min-height: 0; width: 100%; display: grid; grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); overflow: hidden; }
+.chat-content-split.has-spec { grid-template-columns: minmax(0, 1fr) minmax(380px, 46%); grid-template-rows: minmax(0, 1fr); }
+.chat-stage-card { width: 100%; height: 100%; min-height: 0; padding-bottom: 18px; display: flex; flex-direction: column; align-items: center; overflow: hidden; }
+.chat-spec-pane { height: 100%; min-height: 0; padding: 14px 18px 18px 0; display: flex; flex-direction: column; gap: 8px; }
+.chat-spec-pane .chat-spec-card { margin: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.chat-spec-pane .chat-spec-body { flex: 1; max-height: none; }
 
 .chat-pillars-wrap { width: min(820px, calc(100% - 40px)); padding: 10px 4px 14px; border-bottom: 1px solid rgba(32, 35, 31, .08); }
 .chat-pillars-bars { margin: 8px 0 0; gap: 6px; }
@@ -660,3 +667,11 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
   .chat-pillar-slot small { display: none; }
   .chat-bubble-row { max-width: 94%; }
 }
+
+.chat-right-tabs { display: flex; gap: 6px; }
+.chat-canvas-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-right: auto; }
+.chat-canvas-frame-wrap { flex: 1; min-height: 400px; background: #fff; }
+.chat-canvas-iframe { width: 100%; height: 100%; border: 0; display: block; }
+.chat-canvas-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: #50534d; font-size: 14px; }
+.chat-canvas-edit-bar { padding: 10px 12px; border-top: 1px solid rgba(32, 35, 31, .08); display: flex; align-items: center; gap: 8px; background: #faf9f5; }
+.chat-canvas-edit-bar input { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 13px; color: var(--ink); outline: 0; }

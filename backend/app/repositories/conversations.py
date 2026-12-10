@@ -29,6 +29,8 @@ def create_conversation(user_id: str, title: str = "New Design Chat") -> dict[st
         "pillars_progress": [False, False, False, False, False],
         "is_spec_complete": False,
         "spec_id": None,
+        "revision": 0,
+        "build_id": None,
         "spec": None,
         "formatted_doc_text": None,
         "spec_status": None,

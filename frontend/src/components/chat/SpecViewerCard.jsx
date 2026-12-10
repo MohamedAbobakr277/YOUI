@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Copy, Download, ExternalLink, FileText, MessageSquarePlus } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, FileText, MessageSquarePlus, Sparkles, X } from "lucide-react";
 import { getSpecExportUrl } from "../../api/conversations.js";
 
 export function SpecViewerCard({
@@ -8,8 +8,11 @@ export function SpecViewerCard({
   formattedDocText,
   googleDocUrl,
   erpnextProjectName,
+  isBuilding,
+  onBuildUI,
   onSaveGoogleDocs,
   onAskChanges,
+  onClose,
 }) {
   const [copied, setCopied] = useState(false);
   const [savingDoc, setSavingDoc] = useState(false);
@@ -102,6 +105,16 @@ export function SpecViewerCard({
             <span>{savingDoc ? "Saving..." : "Save to Google Docs"}</span>
           </button>
         )}
+
+        <button
+          type="button"
+          className="button button--small button--lime"
+          onClick={onBuildUI}
+          disabled={isBuilding}
+        >
+          <Sparkles size={13} />
+          <span>{isBuilding ? "Building UI..." : "Build UI (Agent 2)"}</span>
+        </button>
 
         <button type="button" className="text-button" onClick={onAskChanges}>
           <MessageSquarePlus size={13} />

@@ -632,10 +632,6 @@ function About() {
           <span className="about-stamp">YOU<br />+ I</span>
           <div><p>We believe the web should make space for the people behind the brand—not smooth them into the same old shape.</p><span>AN INDEPENDENT ACADEMIC PROJECT / 2026</span></div>
         </Reveal>
-        <Reveal className="team-card" delay={0.14}>
-          <div className="team-card-top"><span>THE PEOPLE BEHIND YOUI</span><span>05 MEMBERS</span></div>
-          <div className="team-list">{team.map((name, index) => <div className="team-member" key={name}><span>0{index + 1}</span><b>{name}</b><ArrowUpRight size={14} /></div>)}</div>
-        </Reveal>
       </div>
     </section>
   );

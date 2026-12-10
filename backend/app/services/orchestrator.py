@@ -207,7 +207,16 @@ class YouIOrchestrator:
             result = self._graph.get_state(config).values
             is_spec_complete = bool(result.get("is_spec_complete", False))
             final_output = result.get("final_output") if is_spec_complete else None
-            reply = final_output or result.get("agent_output", "")
+            if is_spec_complete:
+                spec_obj = result.get("spec") or {}
+                project_label = spec_obj.get("project_name", "your brand")
+                reply = (
+                    f"Your UI Design Specification for {project_label} is ready! "
+                    "I've opened it in the specification panel on the right — you can copy it, "
+                    "export as Markdown or PDF, open it in Google Docs, or ask me for changes."
+                )
+            else:
+                reply = result.get("agent_output", "")
 
             words = reply.split(" ")
             chunk_size = 6
@@ -303,7 +312,7 @@ class YouIOrchestrator:
         builds.reserve_attempt(user_id, conversation_id)
         return self._invoke_agent2(self._build_graph, {
             "conversation_id": conversation_id, "user_id": user_id, "spec_id": record["spec_id"],
-            "spec": spec.model_dump(mode="json"), "revision": conversation["revision"],
+            "spec": spec.model_dump(mode="json"), "revision": conversation.get("revision", 0),
             "expected_head": conversation.get("build_id"), "parent_version": None, "version": 1,
         }, "build")
 
@@ -313,7 +322,7 @@ class YouIOrchestrator:
         return self._invoke_agent2(self._edit_graph, {
             "conversation_id": conversation_id, "user_id": user_id, "spec_id": parent["spec_id"],
             "spec": parent["spec"], "files": parent["files"], "expected_head": parent["build_id"],
-            "parent_version": parent["build_id"], "revision": conversation["revision"],
+            "parent_version": parent["build_id"], "revision": conversation.get("revision", 0),
             "version": parent["version"] + 1, "edit_instruction": edit_instruction,
         }, "edit")
 
@@ -323,7 +332,7 @@ class YouIOrchestrator:
         if not latest["parent_version"]:
             raise builds.BuildError(409, "The current build has no edit to revert.")
         parent = builds.get_build(conversation_id, user_id, latest["parent_version"])
-        builds.move_head(conversation_id, user_id, latest["build_id"], conversation["revision"], parent["build_id"])
+        builds.move_head(conversation_id, user_id, latest["build_id"], conversation.get("revision", 0), parent["build_id"])
         return {key: parent[key] for key in ("build_id", "version", "files", "review_report")}
 
     def build_zip_archive(self, conversation_id: str, user_id: str):
