@@ -7,6 +7,7 @@ from app.api.routes.builds import router as builds_router
 from app.api.routes.chat import router as chat_router
 from app.api.routes.conversations import router as conversations_router
 from app.api.routes.specs import router as specs_router
+from app.api.routes.auth import router as auth_router
 
 app = FastAPI(title="YouI API", description="YouI UI/UX Discovery Agent API")
 
@@ -18,6 +19,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth_router)
 app.include_router(chat_router)
 app.include_router(conversations_router)
 app.include_router(specs_router)

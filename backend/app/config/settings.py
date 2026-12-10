@@ -31,6 +31,8 @@ class Settings:
     erpnext_api_secret: str
     build_cooldown_seconds: int
     jwt_secret: str
+    jwt_algorithm: str
+    jwt_access_token_expire_minutes: int
     uniqueness_threshold: float
 
 
@@ -58,6 +60,8 @@ def get_settings() -> Settings:
         erpnext_api_key=os.getenv("ERPNEXT_API_KEY", "").strip(),
         erpnext_api_secret=os.getenv("ERPNEXT_API_SECRET", "").strip(),
         build_cooldown_seconds=int(os.getenv("BUILD_COOLDOWN_SECONDS", "86400")),
-        jwt_secret=os.getenv("YOUI_JWT_SECRET", ""),
+        jwt_secret=os.getenv("JWT_SECRET_KEY", "your-secret-key-change-in-production").strip(),
+        jwt_algorithm=os.getenv("JWT_ALGORITHM", "HS256").strip(),
+        jwt_access_token_expire_minutes=int(os.getenv("JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "30").strip()),
         uniqueness_threshold=float(os.getenv("UNIQUENESS_THRESHOLD", "50").strip()),
     )
