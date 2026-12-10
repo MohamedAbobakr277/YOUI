@@ -15,6 +15,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { useAuth } from "../../store/AuthContext";
 
 export function HistorySidebar({
   conversations,
@@ -22,7 +23,6 @@ export function HistorySidebar({
   isOpen,
   isCollapsed,
   isHoverOpen = false,
-  userName = "Abo Bakr",
   planLabel = "Free",
   onClose,
   onHoverLeave,
@@ -41,6 +41,7 @@ export function HistorySidebar({
   const [filterMode, setFilterMode] = useState("all"); // "all" | "specs"
   const [specsExpanded, setSpecsExpanded] = useState(true);
   const [chatsExpanded, setChatsExpanded] = useState(true);
+  const { user, logout } = useAuth();
 
   const filteredConversations = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -325,6 +326,10 @@ export function HistorySidebar({
         <div className="cs-footer">
           {accountMenuOpen && (
             <div className="cs-account-menu" role="menu">
+              <div className="cs-account-info">
+                <span className="cs-account-name">{user?.email || "Guest"}</span>
+                <span className="cs-account-plan">{planLabel}</span>
+              </div>
               <button
                 type="button"
                 className="cs-account-menu-item"
@@ -341,16 +346,7 @@ export function HistorySidebar({
                 className="cs-account-menu-item is-danger"
                 onClick={async () => {
                   setAccountMenuOpen(false);
-                  localStorage.removeItem("youi_user");
-                  try {
-                    const apiBase = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
-                    await fetch(`${apiBase}/auth/logout`, {
-                      method: "POST",
-                      credentials: "include",
-                    });
-                  } catch {
-                    // Auth endpoint may not be mounted yet
-                  }
+                  await logout();
                   onBackHome();
                 }}
               >
@@ -366,9 +362,9 @@ export function HistorySidebar({
             onClick={() => setAccountMenuOpen((prev) => !prev)}
             aria-expanded={accountMenuOpen}
           >
-            <span className="cs-avatar">{userName.charAt(0).toUpperCase()}</span>
+            <span className="cs-avatar">{(user?.email || "Guest").charAt(0).toUpperCase()}</span>
             <span className="cs-account-label">
-              <b>{userName}</b>
+              <b>{user?.email || "Guest"}</b>
               <span className="cs-account-dot">·</span>
               <small>{planLabel}</small>
             </span>

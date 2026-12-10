@@ -15,10 +15,13 @@ import { HistorySidebar } from "../components/chat/HistorySidebar.jsx";
 import { MessageList } from "../components/chat/MessageList.jsx";
 import { PillarProgressBar } from "../components/chat/PillarProgressBar.jsx";
 import { SpecViewerCard } from "../components/chat/SpecViewerCard.jsx";
+import CustomCursor from "../components/common/CustomCursor";
+import { useAuth } from "../store/AuthContext";
 
 const EMPTY_PILLARS = [false, false, false, false, false];
 
-export function ChatPage({ onBack, user }) {
+export function ChatPage({ onBack }) {
+  const { user: authUser } = useAuth();
   const [conversations, setConversations] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -328,8 +331,10 @@ export function ChatPage({ onBack, user }) {
   };
 
   return (
-    <div className="chat-page-shell">
-      <div className={`chat-workspace ${sidebarCollapsed ? "is-sidebar-collapsed" : ""}`}>
+    <>
+      <CustomCursor />
+      <div className="chat-page-shell">
+        <div className={`chat-workspace ${sidebarCollapsed ? "is-sidebar-collapsed" : ""}`}>
         {sidebarCollapsed && !sidebarHoverOpen && (
           <div
             className="cs-edge-hover-zone"
@@ -343,7 +348,6 @@ export function ChatPage({ onBack, user }) {
           isOpen={sidebarOpen}
           isCollapsed={sidebarCollapsed}
           isHoverOpen={sidebarHoverOpen}
-          userName={user?.name || "Abo Bakr"}
           onClose={() => setSidebarOpen(false)}
           onHoverLeave={() => {
             if (sidebarCollapsed) setSidebarHoverOpen(false);
@@ -522,5 +526,6 @@ export function ChatPage({ onBack, user }) {
         </main>
       </div>
     </div>
+    </>
   );
 }

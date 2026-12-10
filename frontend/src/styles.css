@@ -851,3 +851,34 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .auth-footer a:hover {
   color: #647c21;
 }
+
+.cs-account-info {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(32, 35, 31, 0.08);
+  margin-bottom: 4px;
+}
+
+.cs-account-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-account-plan {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.loading-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  background: var(--paper);
+  font-size: 16px;
+  color: var(--muted);
+}

@@ -19,7 +19,7 @@ export default function LoginPage() {
 
     try {
       await login(email, password);
-      navigate("/");
+      navigate("/chat");
     } catch (err) {
       setError(err.error?.message || "Login failed. Please try again.");
     } finally {
