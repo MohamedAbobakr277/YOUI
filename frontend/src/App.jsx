@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Routes, Route, Link, useNavigate } from "react-router-dom";
 import {
   ArrowDown,
   ArrowDownRight,
@@ -24,7 +25,9 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { sampleGeneratedUIs } from "./data/sampleGeneratedUIs.js";
-import { ChatPage } from "./pages/ChatPage.jsx";
+import LoginPage from "./pages/LoginPage";
+import RegisterPage from "./pages/RegisterPage";
+import CustomCursor from "./components/common/CustomCursor";
 
 const questions = [
   {
@@ -87,63 +90,6 @@ function Reveal({ children, className = "", delay = 0 }) {
     >
       {children}
     </motion.div>
-  );
-}
-
-function CustomCursor() {
-  const cursorRef = useRef(null);
-  const ringRef = useRef(null);
-
-  useEffect(() => {
-    const finePointer = window.matchMedia("(pointer: fine)").matches;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!finePointer || reduced) return undefined;
-
-    let frame = 0;
-    let x = -100;
-    let y = -100;
-    let ringX = x;
-    let ringY = y;
-    const move = (event) => {
-      x = event.clientX;
-      y = event.clientY;
-      document.documentElement.style.setProperty("--pointer-x", `${x}px`);
-      document.documentElement.style.setProperty("--pointer-y", `${y}px`);
-      if (!frame) frame = requestAnimationFrame(render);
-    };
-    const render = () => {
-      ringX += (x - ringX) * 0.16;
-      ringY += (y - ringY) * 0.16;
-      if (cursorRef.current) cursorRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-      if (ringRef.current) ringRef.current.style.transform = `translate3d(${ringX}px, ${ringY}px, 0)`;
-      if (Math.abs(x - ringX) + Math.abs(y - ringY) > 0.5) {
-        frame = requestAnimationFrame(render);
-      } else {
-        frame = 0;
-      }
-    };
-    const setHover = (event) => {
-      if (event.target.closest("a, button, iframe, [role='button']")) {
-        document.body.classList.add("cursor-hover");
-      } else {
-        document.body.classList.remove("cursor-hover");
-      }
-    };
-    window.addEventListener("pointermove", move, { passive: true });
-    window.addEventListener("pointerover", setHover, { passive: true });
-    return () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerover", setHover);
-      cancelAnimationFrame(frame);
-      document.body.classList.remove("cursor-hover");
-    };
-  }, []);
-
-  return (
-    <>
-      <span className="custom-cursor" ref={cursorRef} aria-hidden="true" />
-      <span className="custom-cursor-ring" ref={ringRef} aria-hidden="true" />
-    </>
   );
 }
 
@@ -738,34 +684,9 @@ function AuthDialog({ mode, onClose, onAuthSuccess }) {
   );
 }
 
-export default function App() {
-  const [authMode, setAuthMode] = useState(null);
+function LandingPage() {
   const [progress, setProgress] = useState(0);
-  const [user, setUser] = useState(() => {
-    try {
-      const raw = localStorage.getItem("youi_user");
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [route, setRoute] = useState(() =>
-    window.location.hash === "#/chat" || window.location.pathname === "/chat" ? "chat" : "home"
-  );
-
-  useEffect(() => {
-    const syncRoute = () => {
-      setRoute(
-        window.location.hash === "#/chat" || window.location.pathname === "/chat" ? "chat" : "home"
-      );
-    };
-    window.addEventListener("hashchange", syncRoute);
-    window.addEventListener("popstate", syncRoute);
-    return () => {
-      window.removeEventListener("hashchange", syncRoute);
-      window.removeEventListener("popstate", syncRoute);
-    };
-  }, []);
+  const navigate = useNavigate();
 
   useEffect(() => {
     const updateProgress = () => {
@@ -777,50 +698,39 @@ export default function App() {
     return () => window.removeEventListener("scroll", updateProgress);
   }, []);
 
-  if (route === "chat") {
-    return (
-      <>
-        <CustomCursor />
-        <ChatPage
-          user={user}
-          onBack={() => {
-            window.location.hash = "";
-            setRoute("home");
-          }}
-        />
-      </>
-    );
-  }
+  const handleAuth = (mode) => {
+    if (mode === "signin") {
+      navigate("/login");
+    } else if (mode === "register") {
+      navigate("/register");
+    }
+  };
 
   return (
     <div className="app-shell">
       <div className="scroll-progress" style={{ transform: `scaleX(${progress})` }} aria-hidden="true" />
       <CustomCursor />
-      <Header onAuth={setAuthMode} />
+      <Header onAuth={handleAuth} />
       <main>
-        <Hero onAuth={setAuthMode} />
+        <Hero onAuth={handleAuth} />
         <TensionSection />
         <HowItWorks />
         <Showcase />
         <Guardrails />
         <About />
-        <FinalCta onAuth={setAuthMode} />
+        <FinalCta onAuth={handleAuth} />
       </main>
-      <Footer onAuth={setAuthMode} />
-      <AnimatePresence>
-        {authMode && (
-          <AuthDialog
-            mode={authMode}
-            onClose={() => setAuthMode(null)}
-            onAuthSuccess={(loggedInUser) => {
-              setUser(loggedInUser);
-              setAuthMode(null);
-              window.location.hash = "#/chat";
-              setRoute("chat");
-            }}
-          />
-        )}
-      </AnimatePresence>
+      <Footer onAuth={handleAuth} />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+    </Routes>
   );
 }
