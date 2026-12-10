@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
 import { authApi } from "../api/auth";
 
 const AuthContext = createContext(null);
@@ -6,30 +6,37 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [sessionError, setSessionError] = useState(false);
+  const revision = useRef(0);
+
+  const checkAuth = useCallback(async () => {
+    const request = ++revision.current;
+    setIsLoading(true);
+    setSessionError(false);
+    try {
+      const profile = await authApi.getMe();
+      if (request === revision.current) setUser(profile);
+    } catch (error) {
+      if (request !== revision.current) return;
+      if (error.status === 401) setUser(null);
+      else setSessionError(true);
+    } finally {
+      if (request === revision.current) setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     checkAuth();
-  }, []);
-
-  const checkAuth = async () => {
-    try {
-      const userData = await authApi.getMe();
-      setUser(userData);
-      setIsAuthenticated(true);
-    } catch (error) {
-      setUser(null);
-      setIsAuthenticated(false);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    return () => { revision.current++; };
+  }, [checkAuth]);
 
   const login = async (email, password) => {
-    const userData = await authApi.login(email, password);
-    setUser(userData);
-    setIsAuthenticated(true);
-    return userData;
+    const result = await authApi.login(email, password);
+    revision.current++;
+    setUser(result.user);
+    setSessionError(false);
+    setIsLoading(false);
+    return result;
   };
 
   const register = async (email, password) => {
@@ -44,13 +51,16 @@ export function AuthProvider({ children }) {
       console.error("Logout error:", error);
     } finally {
       setUser(null);
-      setIsAuthenticated(false);
+      revision.current++;
+      setSessionError(false);
+      setIsLoading(false);
     }
   };
 
   const value = {
     user,
-    isAuthenticated,
+    isAuthenticated: Boolean(user),
+    sessionError,
     isLoading,
     login,
     register,

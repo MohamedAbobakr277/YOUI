@@ -728,10 +728,18 @@ function LandingPage() {
 }
 
 function ProtectedRoute({ children }) {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, sessionError, checkAuth } = useAuth();
 
   if (isLoading) {
     return <div className="loading-screen">Loading...</div>;
+  }
+
+  if (sessionError) {
+    return (
+      <div className="loading-screen" role="alert">
+        Couldn’t check your session. <button onClick={checkAuth}>Try again</button>
+      </div>
+    );
   }
 
   if (!isAuthenticated) {

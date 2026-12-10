@@ -1,4 +1,10 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8001";
+const apiUrl = new URL(import.meta.env.VITE_API_URL || "http://127.0.0.1:8000", window.location.origin);
+const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
+// SameSite=Lax cookies need the same site even when Vite and FastAPI use different ports.
+if (loopbackHosts.has(apiUrl.hostname) && loopbackHosts.has(window.location.hostname)) {
+  apiUrl.hostname = window.location.hostname;
+}
+const API_BASE_URL = apiUrl.href.replace(/\/$/, "");
 
 function getCookie(name) {
   const match = document.cookie.match(new RegExp(`(^| )${name}=([^;]+)`));
@@ -31,7 +37,7 @@ async function apiRequest(url, options = {}) {
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({ error: { code: "UNKNOWN_ERROR", message: "An unknown error occurred" } }));
-    throw errorData;
+    throw { ...errorData, status: response.status };
   }
 
   return response.json();

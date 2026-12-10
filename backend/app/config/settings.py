@@ -34,6 +34,8 @@ class Settings:
     jwt_algorithm: str
     jwt_access_token_expire_minutes: int
     uniqueness_threshold: float
+    agent2_build_provider: str = "gemini"
+    groq_api_key: str = ""
 
 
 @lru_cache(maxsize=1)
@@ -64,4 +66,6 @@ def get_settings() -> Settings:
         jwt_algorithm=os.getenv("JWT_ALGORITHM", "HS256").strip(),
         jwt_access_token_expire_minutes=int(os.getenv("JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "30").strip()),
         uniqueness_threshold=float(os.getenv("UNIQUENESS_THRESHOLD", "50").strip()),
+        agent2_build_provider=os.getenv("AGENT2_BUILD_PROVIDER", "gemini").strip().lower(),
+        groq_api_key=os.getenv("GROQ_API_KEY", "").strip(),
     )

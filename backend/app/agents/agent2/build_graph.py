@@ -4,6 +4,7 @@ from app.agents.agent2.project import page_paths
 from app.agents.agent2.prompts.build import page_prompt
 from app.agents.agent2.state import BuildState
 from app.agents.agent2.tokens import generate_tokens
+from app.config.settings import get_settings
 from app.domain import validation
 from app.llm import client
 from app.repositories import builds
@@ -33,8 +34,18 @@ def generate_tokens_node(state):
 
 
 def generate_page(spec, page, source=None, issues=None, edit_instruction=None):
-    reply = client.get_chat_model().invoke(page_prompt(spec, page, source, issues, edit_instruction))
-    return normalize_jsx(reply.text)
+    prompt = page_prompt(spec, page, source, issues, edit_instruction)
+    provider = get_settings().agent2_build_provider if edit_instruction is None else "gemini"
+    if provider == "groq":
+        try:
+            source = client.generate_groq_page(prompt)
+        except client.GroqGenerationError as exc:
+            raise builds.BuildError(502, str(exc)) from exc
+    elif provider == "gemini":
+        source = client.get_chat_model().invoke(prompt).text
+    else:
+        raise builds.BuildError(503, "Set AGENT2_BUILD_PROVIDER to gemini or groq.")
+    return normalize_jsx(source)
 
 
 def build_pages_node(state):

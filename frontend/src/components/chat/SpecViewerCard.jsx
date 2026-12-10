@@ -113,7 +113,7 @@ export function SpecViewerCard({
           disabled={isBuilding}
         >
           <Sparkles size={13} />
-          <span>{isBuilding ? "Building UI..." : "Build UI (Agent 2)"}</span>
+          <span>{isBuilding ? "Building UI..." : "Build UI"}</span>
         </button>
 
         <button type="button" className="text-button" onClick={onAskChanges}>

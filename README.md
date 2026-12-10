@@ -124,20 +124,11 @@ YOUI is a **layered modular monolith** with an Orchestrator pattern and two Lang
 ### Quick Start
 
 ```bash
-# 1. Clone the repository
-git clone https://github.com/MohamedAbobaker/YOUI.git
-cd YOUI
-
-# 2. Copy and configure environment variables
-cp .env.example .env
-# Edit .env with your LLM API key, JWT secret, etc.
-
-# 3. Start with Docker (recommended)
-docker-compose up --build
-
-# Backend  → http://localhost:8000
-# Frontend → http://localhost:3000
+# Start MongoDB in Docker (or use an existing MongoDB 7+ instance)
+docker compose up mongodb
 ```
+
+This repository does not include an `.env.example` or a backend Dockerfile, so run the API and frontend locally using the steps below. Configure the existing root `.env` with at least `MONGODB_URI=mongodb://localhost:27017` and a valid `GOOGLE_API_KEY` for AI-backed flows. The backend loads this file from the repository root.
 
 ### Manual Setup
 
@@ -149,8 +140,12 @@ cd backend
 python -m venv .venv
 source .venv/bin/activate    # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+python -m playwright install chromium
+python -m app.review.assets
 uvicorn app.main:app --reload --port 8000
 ```
+
+Open [http://localhost:8000/docs](http://localhost:8000/docs) for interactive API docs. `GET /health` should return `{"status":"ok"}`.
 
 </details>
 
@@ -160,10 +155,24 @@ uvicorn app.main:app --reload --port 8000
 ```bash
 cd frontend
 npm install        # or: pnpm install
-npm run dev        # or: pnpm dev
+npm run dev
 ```
 
+Open the URL Vite prints (normally [http://localhost:3000](http://localhost:3000)). The local API defaults to port 8000. Use the same browser hostname when returning to your session, since cookies are scoped to that host.
+
 </details>
+
+### Manual API smoke test
+
+With the backend running, call the unauthenticated Agent 1 endpoint:
+
+```bash
+curl -X POST http://localhost:8000/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"A calm telehealth clinic for busy professionals","session_id":"manual-test-1"}'
+```
+
+For local conversation endpoints, the backend accepts an `X-User-Id` header (for example, `X-User-Id: manual-tester`) instead of requiring a bearer token. Try listing conversations with `curl -H 'X-User-Id: manual-tester' http://localhost:8000/conversations`. A valid Google API key and MongoDB connection are needed for the AI and persistence flows.
 
 ---
 
@@ -210,7 +219,7 @@ YOUI/
 │   ├── srs/                     # Software Requirements Specification
 │   └── ux/                      # UX wireframes and flows
 │
-├── .env.example                 # Environment variable template
+├── .env                         # Local environment settings (create/configure yourself)
 ├── docker-compose.yml           # Backend + Frontend + MongoDB
 └── README.md
 ```
