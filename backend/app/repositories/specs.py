@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+import threading
 from typing import Any
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_mongodb import MongoDBAtlasVectorSearch
@@ -6,6 +7,10 @@ from pymongo import MongoClient
 from pymongo.collection import Collection
 from pymongo.database import Database
 from app.config.settings import get_settings
+
+_sync_client_lock = threading.Lock()
+_sync_client: MongoClient[dict[str, Any]] | None = None
+_sync_client_uri: str | None = None
 
 
 @dataclass(frozen=True)
@@ -18,16 +23,34 @@ class MongoDBResources:
 
 
 def get_mongo_client() -> MongoClient[dict[str, Any]]:
+    global _sync_client, _sync_client_uri
     settings = get_settings()
     if not settings.mongodb_uri:
         raise ValueError("MONGODB_URI is missing in environment variables.")
-    return MongoClient(settings.mongodb_uri)
+    with _sync_client_lock:
+        if _sync_client is not None and _sync_client_uri == settings.mongodb_uri:
+            return _sync_client
+        if _sync_client is not None:
+            _sync_client.close()
+        _sync_client = MongoClient(settings.mongodb_uri)
+        _sync_client_uri = settings.mongodb_uri
+        return _sync_client
+
+
+def close_mongo_client() -> None:
+    """Close the shared synchronous MongoClient during application shutdown."""
+    global _sync_client, _sync_client_uri
+    with _sync_client_lock:
+        if _sync_client is not None:
+            _sync_client.close()
+            _sync_client = None
+            _sync_client_uri = None
 
 
 def get_database(client: MongoClient[dict[str, Any]] | None = None) -> Database[dict[str, Any]]:
     settings = get_settings()
     active_client = client if client is not None else get_mongo_client()
-    return active_client[settings.mongodb_db_name]
+    return active_client[settings.mongodb_database]
 
 
 def get_specs_collection(database: Database[dict[str, Any]] | None = None) -> Collection[dict[str, Any]]:
